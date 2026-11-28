@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-const KEY = "pj-welcome-v1";
+const KEY = "pj-welcome-v2";
 const SLIDES = [
   { icon: "🌀", title: "Welcome to Portal Juice", body: "Every live game, drawn play by play in neon. Real numbers from the feed, nothing made up." },
   { icon: "📈", title: "Track your picks live", body: "Log a pick and watch it fill up in real time, with run alerts and clutch moments. Lines from DraftKings." },
   { icon: "💬", title: "Chat in every game", body: "Animated emotes, squads, Game Day Pick-em and call-the-next-score. Earn coins for style." },
-  { icon: "🚀", title: "It's Launch Week", body: "Grab the limited Launch Week tag plus 50 coins free in Coins. Ends Nov 8." },
+  { icon: "🔞", title: "Info and fun only", body: "No real-money betting in Portal Juice. For adults 21+ (18+ where legal). If betting stops being fun, call or text 1-800-GAMBLER." },
 ];
 
 /** First open only: short onboarding with a portal burst. Portaled to body so no transformed parent traps it. */
@@ -43,7 +42,7 @@ export default function LaunchWelcome() {
         <div className="mt-5 flex gap-2">
           <button type="button" onClick={done} className="press flex-1 rounded-2xl border border-white/15 py-3 text-[14px] font-bold text-zinc-300">Skip</button>
           {last ? (
-            <Link href="/coins" onClick={done} className="press flex-[2] rounded-2xl py-3 text-[15px] font-black text-black" style={{ background: "linear-gradient(135deg,#39ff14,#c026ff)" }}>Claim Launch Week drop</Link>
+            <button type="button" onClick={done} className="press flex-[2] rounded-2xl py-3 text-[15px] font-black text-black" style={{ background: "linear-gradient(135deg,#39ff14,#c026ff)" }}>I&apos;m 21+ · Let&apos;s go</button>
           ) : (
             <button type="button" onClick={() => setI(i + 1)} className="press flex-[2] rounded-2xl py-3 text-[15px] font-black text-black" style={{ background: "linear-gradient(135deg,#39ff14,#22d3ee)" }}>Next</button>
           )}

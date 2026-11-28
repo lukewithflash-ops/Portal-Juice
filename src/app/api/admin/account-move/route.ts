@@ -52,17 +52,22 @@ export async function POST(req: Request) {
     if (b.since) {
       const t0 = Date.parse(b.since);
       let cur = "0";
+      let rounds = 0;
       do {
-        const [next, keys] = (await redis(["SCAN", cur, "MATCH", "pj:auth:user:*", "COUNT", 500])) as [string, string[]];
-        cur = next;
+        // Upstash REST returns SCAN as [cursor, keys]; the cursor may come back as a string or number.
+        const res = (await redis(["SCAN", cur, "MATCH", "pj:auth:user:*", "COUNT", 500])) as unknown;
+        const arr = Array.isArray(res) ? res : [];
+        cur = String(arr[0] ?? "0");
+        const keys = Array.isArray(arr[1]) ? (arr[1] as unknown[]).map(String) : [];
         for (const k of keys) {
           const raw = (await redis(["GET", k])) as string | null;
           try {
-            const u = raw ? JSON.parse(raw) : null;
-            if (u && Date.parse(u.createdAt) >= t0) recent.push(await summary(u.id));
+            const u = raw ? (JSON.parse(raw) as { id?: string; createdAt?: string }) : null;
+            const id = u?.id || k.slice("pj:auth:user:".length);
+            if (u && Date.parse(String(u.createdAt)) >= t0) recent.push(await summary(id));
           } catch {}
         }
-      } while (cur !== "0");
+      } while (cur !== "0" && ++rounds < 200);
     }
     return NextResponse.json({ out, recent }, { headers: { "cache-control": "no-store" } });
   }

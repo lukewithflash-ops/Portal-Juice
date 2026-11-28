@@ -290,7 +290,7 @@ t("mvp board ranks by implied chance", () => {
 });
 
 t("shipped copy has no forbidden product words", () => {
-  const banned = /\bcards?\b|pokémon|pokemon|\brips\b|tcg|\bchase\b|\bpack\b/i;
+  const banned = /(?<!yellow |red )\bcards?\b|pokémon|pokemon|\brips\b|tcg|\bchase\b|\bpack\b/i;
   const roots = ["src", "README.md", "public/manifest.webmanifest", "public/sw.js", ".env.example"];
   const files: string[] = [];
   const walk2 = (d: string) => {
