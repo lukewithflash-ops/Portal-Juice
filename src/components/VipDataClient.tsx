@@ -1,4 +1,5 @@
 "use client";
+import { espnImg } from "@/lib/espnImg";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { sideLine, splitTrend, type GapRow, type MlRates, type RateSet, type WLP, type Board, type DkLine, type DkSplitEvent, type MlEvent, type MlSnap, type Rec, type Split, type TeamGame } from "@/lib/teamDataCore";
@@ -33,7 +34,7 @@ const atsPct = (r: Rec) => (r.ats[0] + r.ats[1] ? Math.round((100 * r.ats[0]) / 
 function Logo({ src, abbr, size = 28 }: { src: string | null; abbr: string; size?: number }) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" width={size} height={size} className="shrink-0 object-contain drop-shadow-[0_0_6px_rgba(192,38,255,0.45)]" style={{ width: size, height: size }} />
+    <img src={espnImg(src, size)} alt="" width={size} height={size} className="shrink-0 object-contain drop-shadow-[0_0_6px_rgba(192,38,255,0.45)]" style={{ width: size, height: size }} />
   ) : (
     <span className="grid shrink-0 place-items-center rounded-full bg-white/10 text-[10px] font-black" style={{ width: size, height: size }}>{abbr}</span>
   );

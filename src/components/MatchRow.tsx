@@ -1,3 +1,4 @@
+import { espnImg } from "@/lib/espnImg";
 import Link from "next/link";
 import WinBar from "@/components/WinBar";
 import { OddsText } from "@/components/Prefs";
@@ -8,7 +9,7 @@ function Who({ e, big }: { e: Entrant; big?: boolean }) {
     <span className={"flex min-w-0 items-center gap-2 " + (e.winner ? "text-white" : "text-zinc-200")}>
       {e.logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={e.logo} alt="" width={20} height={20} className="h-5 w-5 shrink-0 object-contain" />
+        <img src={espnImg(e.logo, 20)} alt="" width={20} height={20} className="h-5 w-5 shrink-0 object-contain" />
       ) : null}
       <span className={"truncate font-black " + (big ? "text-lg" : "text-[15px]")}>{e.name}</span>
       {e.serving ? <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--plus)]" title="Serving" aria-label="serving" data-testid="serving" /> : null}

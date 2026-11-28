@@ -1,5 +1,6 @@
 "use client";
 
+import { espnImg } from "@/lib/espnImg";
 import Link from "next/link";
 import Bell from "@/components/Bell";
 import AccountButton from "@/components/AccountButton";
@@ -96,7 +97,7 @@ export default function SiteHeader() {
             )}
             {team?.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={team.logo} alt="" width={24} height={24} className="hidden h-6 w-6 shrink-0 min-[380px]:block" />
+              <img src={espnImg(team.logo, 24)} alt="" width={24} height={24} className="hidden h-6 w-6 shrink-0 min-[380px]:block" />
             ) : null}
             <span className="hdr-brand-text flex shrink-0 flex-col leading-none">
               <span className="wordmark whitespace-nowrap text-[17px] font-black tracking-tight sm:text-xl" data-testid="site-name">{SITE_NAME}</span>
@@ -225,7 +226,7 @@ export function TeamPicker({
             >
               {row.logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={row.logo} alt="" width={20} height={20} className="h-5 w-5" />
+                <img src={espnImg(row.logo, 20)} alt="" width={20} height={20} className="h-5 w-5" />
               ) : (
                 <span className="inline-block h-5 w-5 rounded-full" style={{ background: "#" + row.color }} />
               )}

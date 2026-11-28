@@ -1,5 +1,6 @@
 "use client";
 
+import { espnImg } from "@/lib/espnImg";
 import { useState } from "react";
 import { teamAccent } from "@/lib/teams";
 
@@ -31,14 +32,14 @@ export default function Mark({
   if (teamLogo && !broken) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={teamLogo} alt={team} width={size} height={size} className="shrink-0 rounded-full bg-white/5 object-contain p-1" style={{ width: size, height: size, border: `1.5px solid ${accent}` }} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+      <img src={espnImg(teamLogo, size)} alt={team} width={size} height={size} className="shrink-0 rounded-full bg-white/5 object-contain p-1" style={{ width: size, height: size, border: `1.5px solid ${accent}` }} referrerPolicy="no-referrer" onError={() => setBroken(true)} />
     );
   }
   if (headshotUrl && !broken) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={headshotUrl}
+        src={espnImg(headshotUrl, size)}
         alt={label ?? team}
         width={size}
         height={size}

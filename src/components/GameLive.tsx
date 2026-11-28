@@ -1,4 +1,5 @@
 "use client";
+import { espnImg } from "@/lib/espnImg";
 import { scroller, scrollTarget } from "@/lib/scroller";
 import { isCountdown, isSoccerLeague, stopReason } from "@/lib/liveClock";
 import Lineups from "@/components/Lineups";
@@ -481,7 +482,7 @@ function BugSide({ league, snap, side, fallback, color, bump }: { league: string
       {!right ? <span className="h-10 w-1.5 rounded-full" style={{ background: color, boxShadow: `0 0 14px ${color}` }} /> : null}
       {!right && logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo} alt="" width={30} height={30} className="h-7 w-7 object-contain" referrerPolicy="no-referrer" />
+        <img src={espnImg(logo, 30)} alt="" width={30} height={30} className="h-7 w-7 object-contain" referrerPolicy="no-referrer" />
       ) : null}
       <div>
         <div className={"flex items-center gap-1 text-xs font-black tracking-wider " + (right ? "justify-end" : "")} style={{ color }}>
@@ -500,7 +501,7 @@ function BugSide({ league, snap, side, fallback, color, bump }: { league: string
       </div>
       {right && logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logo} alt="" width={30} height={30} className="h-7 w-7 object-contain" referrerPolicy="no-referrer" />
+        <img src={espnImg(logo, 30)} alt="" width={30} height={30} className="h-7 w-7 object-contain" referrerPolicy="no-referrer" />
       ) : null}
       {right ? <span className="h-10 w-1.5 rounded-full" style={{ background: color, boxShadow: `0 0 14px ${color}` }} /> : null}
     </div>

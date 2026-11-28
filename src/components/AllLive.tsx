@@ -1,5 +1,6 @@
 "use client";
 
+import { espnImg } from "@/lib/espnImg";
 import { NoteTag } from "@/components/Notes";
 import { matchupKey } from "@/lib/notesCore";
 import Link from "next/link";
@@ -107,7 +108,7 @@ function Side({ s, lead, sets, point }: { s: AllLiveGame["away"]; lead: boolean;
     <div className="flex items-center gap-1.5">
       {s.logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={s.logo} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" loading="lazy" referrerPolicy="no-referrer" />
+        <img src={espnImg(s.logo, 16)} alt="" width={16} height={16} className="h-4 w-4 shrink-0 object-contain" loading="lazy" referrerPolicy="no-referrer" />
       ) : (
         <span className="h-3 w-1 shrink-0 rounded-full" style={{ background: s.color ?? "#71717a" }} aria-hidden />
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { espnImg } from "@/lib/espnImg";
 import { useViz } from "@/components/vizContext";
 import { TaggedText, useYourPlayers } from "@/components/YourPlayers";
 import { mentions } from "@/lib/yourPlayers";
@@ -97,7 +98,7 @@ function DriveHead({ drive, color, expanded, onToggle }: { drive: LiveDrive; col
     <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full items-center gap-2 px-3 py-2 text-left" style={{ borderLeft: `4px solid ${color}` }}>
       {drive.logo ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={drive.logo} alt="" width={22} height={22} className="h-5.5 w-5.5 shrink-0" />
+        <img src={espnImg(drive.logo, 22)} alt="" width={22} height={22} className="h-5.5 w-5.5 shrink-0" />
       ) : null}
       <span className="text-xs font-black" style={{ color }}>{drive.abbr}</span>
       {drive.live ? (

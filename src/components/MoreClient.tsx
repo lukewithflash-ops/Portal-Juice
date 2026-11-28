@@ -1,5 +1,6 @@
 "use client";
 
+import { espnImg } from "@/lib/espnImg";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/syncClient";
@@ -81,7 +82,7 @@ export default function MoreClient({ coins = false }: { coins?: boolean }) {
           <button type="button" className="press flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setPick((v) => !v)} aria-expanded={pick} data-testid="more-team">
             {team?.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={team.logo} alt="" width={24} height={24} className="h-6 w-6" />
+              <img src={espnImg(team.logo, 24)} alt="" width={24} height={24} className="h-6 w-6" />
             ) : (
               <span className="h-6 w-6 rounded-full border border-white/15" aria-hidden />
             )}

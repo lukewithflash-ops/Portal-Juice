@@ -6,9 +6,12 @@ import { getProfile } from "@/lib/social";
 
 export const dynamic = "force-dynamic";
 
+/** Public board, same for everyone: let the CDN serve it for 15s (stale up to 2 min while it refreshes). */
+const LEADERS_CACHE = { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=120" };
+
 export async function GET() {
   try {
-    return NextResponse.json({ enabled: leadersEnabled(), leaders: await listLeaders() });
+    return NextResponse.json({ enabled: leadersEnabled(), leaders: await listLeaders() }, { headers: LEADERS_CACHE });
   } catch {
     return NextResponse.json({ enabled: leadersEnabled(), leaders: [] });
   }
