@@ -401,7 +401,7 @@ export default function VipClient() {
         </div>
       </section>
 
-      <section className={d.access.vip ? undefined : "web-only"}>
+      <section>
         <h2 className="mb-2 px-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500">VIP picks</h2>
         {d.picks.length ? (
           <ul className="space-y-3">{d.picks.map((p) => (isFull(p) ? <FullPick key={p.id} p={p} /> : <LockedPick key={p.id} p={p} />))}</ul>
@@ -424,7 +424,7 @@ export default function VipClient() {
       </Link>
 
       {!d.access.vip ? (
-        <section className="web-only">
+        <section>
           <h2 className="mb-2 px-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500">What VIP gets</h2>
           <ul className="divide-y divide-white/5 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
             {PERKS.map(([i, t, s]) => (

@@ -23,8 +23,7 @@ export default function Page() {
               <b>On your device only</b> (unless you sign in): picks, parlays, notes, favorite team, quests and display settings, saved in your browser or app storage.
             </li>
             <li>
-              <b>Account</b> (optional): a random account ID, and, if you choose a sign-in method that has one, your email address, name and profile photo from that provider (email code, Google or Sign in with Apple, when offered). A
-              private account needs no email at all. We keep a hashed session token in a secure cookie to keep you signed in.
+              <b>Account</b> (optional): a random account ID, and, if you choose a sign-in method that has one, your email address, name and profile photo from that provider (email code, Google or Sign in with Apple, when offered). A private account needs no email at all. We keep a hashed session token in a secure cookie to keep you signed in. On the iPhone app we also store a restore key on the device so you stay signed in if the app is closed.
             </li>
             <li>
               <b>Synced data</b> (signed in): a cloud copy of your picks, notes, stats and quests so they follow you across devices.
@@ -50,7 +49,7 @@ export default function Page() {
               <b>Photo slip reads and Ask Portal</b>: a slip photo or question you send is processed to read the legs or answer you, then discarded. We don&apos;t store the photo.
             </li>
             <li>
-              <b>VIP</b> (if you join on the web): your plan status. Payments are handled by Stripe; we never see or store your payment details. If you join the VIP waitlist, we keep your email or account to tell you when it opens.
+              <b>VIP</b> (if you join): your plan status and purchase history (which plan and when it renews or ends). In the iPhone app, payment is handled by Apple In-App Purchase. On the web, payment is handled by Stripe. We never see or store your card details. If you join the VIP waitlist on the web, we keep your email or account to tell you when it opens.
             </li>
             <li>
               <b>Safety and abuse prevention</b>: short-lived rate-limit counters keyed by account or IP address, and reports you make in threads.
@@ -65,7 +64,7 @@ export default function Page() {
           <ul>
             <li>To run the app: show your picks, grade them against final scores, sync devices, power squads and Leaders, and send alerts you asked for.</li>
             <li>To keep it safe: limit spam and abuse, and act on reports.</li>
-            <li>To run VIP for members who joined on the web.</li>
+            <li>To run VIP for members who joined through Apple or on the web.</li>
           </ul>
           <p>We don&apos;t sell or rent personal data, share it for advertising, or track you across other companies&apos; apps and websites.</p>
         </Sec>
@@ -74,9 +73,9 @@ export default function Page() {
           <ul>
             <li>Vercel: hosting, and the AI Gateway that routes photo slip reads and Ask Portal questions to an AI model provider. Content is processed to answer the request.</li>
             <li>Upstash: the database for accounts, synced data, squads and alerts.</li>
-            <li>Apple and Google push services: delivering notifications. Google and Apple: sign-in, when you choose them.</li>
+            <li>Apple and Google: sign-in (when you choose them), and Apple and Google push services for notifications. Apple also processes VIP subscriptions purchased in the iPhone app.</li>
             <li>Resend: sending sign-in codes by email, when email sign-in is offered.</li>
-            <li>Stripe: VIP payments on the web.</li>
+            <li>Stripe: VIP payments on the web only. Hidden inside the iPhone app.</li>
             <li>SharpSports: read-only bet history sync, only for books you choose to link. They receive a random ID for you (not your email or name) and the sportsbook sign-in you enter on their page.</li>
           </ul>
           <p>Scores, stats and lines come from public sports data feeds (ESPN and DraftKings). We send them no personal data about you.</p>
@@ -103,7 +102,7 @@ export default function Page() {
         </Sec>
 
         <Sec title="Age">
-          <p>Portal Juice is for adults 18 and older. It isn&apos;t directed to children, and we don&apos;t knowingly collect data from anyone under 18.</p>
+          <p>Portal Juice is for adults 21 and older (18+ where legal). It isn&apos;t directed to children, and we don&apos;t knowingly collect data from anyone under 18.</p>
         </Sec>
 
         <Sec title="Changes and contact">
