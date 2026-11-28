@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import PageHeader from "@/components/PageHeader";
 import GamesBoard from "@/components/GamesBoard";
 import { getSlate } from "@/lib/espn";
-import NextSlate from "@/components/NextSlate";
 import { nextSlate } from "@/lib/nextSlateServer";
 
 export const revalidate = 15;
@@ -18,8 +17,7 @@ export default async function GamesPage() {
   return (
     <>
       <PageHeader title="Games" sub="Scores and the number, from ESPN." />
-      {next ? <NextSlate label={next.label} games={next.games} /> : null}
-      <GamesBoard games={slate.games} fetchedAt={slate.fetchedAt} dayLabel={slate.dayLabel} missing={slate.missing} />
+      <GamesBoard next={next} games={slate.games} fetchedAt={slate.fetchedAt} dayLabel={slate.dayLabel} missing={slate.missing} />
     </>
   );
 }

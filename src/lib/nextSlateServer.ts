@@ -11,7 +11,8 @@ export async function nextSlate(slate: Pick<Slate, "day" | "games">): Promise<{ 
     const s = await getSlateFor(addDay(slate.day, i)).catch(() => null);
     if (!s || !s.games.length) continue;
     const priced = rankGames(pricedUpcoming(s.games));
-    out = { label: s.dayLabel, games: priced.slice(0, 8) };
+    // Keep the whole priced slate so the league chips can filter it; the board shows the top few.
+    out = { label: s.dayLabel, games: priced.slice(0, 80) };
     if (priced.length) break;
   }
   return out;

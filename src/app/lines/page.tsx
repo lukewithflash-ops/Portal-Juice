@@ -6,7 +6,6 @@ import Link from "next/link";
 import { biggestMoves, hotTrends, marketFavorites } from "@/lib/best";
 import LineBoard from "@/components/LineBoard";
 import { getSlate, getTrends } from "@/lib/espn";
-import NextSlate from "@/components/NextSlate";
 import { nextSlate } from "@/lib/nextSlateServer";
 import { PortalPickPanel } from "@/components/PortalPickPanel";
 import VipStrip from "@/components/VipStrip";
@@ -61,8 +60,7 @@ export default async function LinesPage() {
           hot={hotTrends(trends.trends)[0] ?? null}
         />
       </section>
-      {next ? <NextSlate label={next.label} games={next.games} /> : null}
-      <GamesBoard games={slate.games} fetchedAt={slate.fetchedAt} dayLabel={slate.dayLabel} missing={slate.missing} />
+      <GamesBoard next={next} games={slate.games} fetchedAt={slate.fetchedAt} dayLabel={slate.dayLabel} missing={slate.missing} />
       <div className="mt-10 border-t border-purple-500/15 pt-2">
         <h2 className="text-xs font-bold uppercase tracking-[0.22em] text-purple-200/80">Props and sides</h2>
         <LineBoard initial={snap} initialStaleIds={staleIds} />

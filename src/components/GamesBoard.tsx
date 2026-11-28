@@ -7,6 +7,7 @@ import MascotSlot from "@/components/MascotSlot";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import MatchRow from "@/components/MatchRow";
+import NextSlate from "@/components/NextSlate";
 import GolfBoardView from "@/components/GolfBoardView";
 import { SPORT_LEAGUES, todayOnly, type SportSlate } from "@/lib/sports";
 import { useRouter } from "next/navigation";
@@ -47,7 +48,9 @@ export default function GamesBoard({
   fetchedAt: servedAt,
   dayLabel,
   missing,
+  next = null,
 }: {
+  next?: { label: string | null; games: Game[] } | null;
   games: Game[];
   fetchedAt: string;
   dayLabel: string;
@@ -69,9 +72,18 @@ export default function GamesBoard({
     return data.slates.some((sl) => sl.matches.some((m) => m.state === "in") || sl.golf.some((g) => g.state === "in")) ? 15_000 : 60_000;
   }, "sports");
 
+  // Center the picked chip by scrolling only the chip row. scrollIntoView() also scrolls the page
+  // (and fights the sticky top stack) in iOS WebKit, which made the row jump or swallow taps.
   useEffect(() => {
-    const el = bar.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    el?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    const row = bar.current;
+    const el = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !el) return;
+    const left = el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+    try {
+      row.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+    } catch {
+      row.scrollLeft = Math.max(0, left);
+    }
   }, [league]);
   const [ago, setAgo] = useState<number | null>(null);
   const [moves, setMoves] = useState<Record<string, MoveFlag>>({});
@@ -140,6 +152,12 @@ export default function GamesBoard({
   const isYours = (g: Game) =>
     !!team && g.league === team.league && (g.home.abbr === team.abbr || g.away.abbr === team.abbr);
   const sportPick = SPORT_LEAGUES.find((l) => l.id === league) ?? null;
+  // The "next slate" block follows the league chips too (it used to show every league under NFL).
+  const nextGames = useMemo(
+    () => (next ? (league === "ALL" ? next.games : next.games.filter((g) => g.league === (league as LeagueId))).slice(0, 8) : []),
+    [next, league]
+  );
+  const leagueLabel = LEAGUES.find((l) => l.id === league)?.label ?? null;
   const popular = useMemo(() => rankGames(filtered).slice(0, 4), [filtered]);
   const withTotal = filtered.filter((g) => g.price?.total !== null);
 
@@ -165,7 +183,12 @@ export default function GamesBoard({
       <TopSlot>
       <div className="border-b border-purple-500/20 bg-[#030306] py-1" data-testid="league-bar">
         <div className="mx-auto max-w-6xl px-3">
-        <div ref={bar} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          ref={bar}
+          data-testid="league-chips"
+          className="flex gap-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-x pan-y" }}
+        >
           <Chip active={league === "ALL"} onClick={() => setLeague("ALL")}>
             All
           </Chip>
@@ -186,6 +209,14 @@ export default function GamesBoard({
         </div>
       </div>
       </TopSlot>
+
+      {next && !sportPick ? (
+        <NextSlate
+          label={next.label}
+          games={nextGames}
+          emptyNote={league !== "ALL" && next.games.length ? `No ${leagueLabel ?? league.toUpperCase()} games on the next slate.` : undefined}
+        />
+      ) : null}
 
       {sportPick ? (
         <SportList slate={sports[sportPick.id] ?? null} name={sportPick.name} />
@@ -330,7 +361,7 @@ function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`press shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+      className={`press shrink-0 min-h-[32px] whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
         active ? "bg-purple-500/25 text-white" : dim ? "text-zinc-600" : "text-zinc-400"
       }`}
     >
