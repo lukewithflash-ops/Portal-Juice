@@ -5,6 +5,7 @@ import Mark from "@/components/Mark";
 import Milestones from "@/components/Milestones";
 import type { DetailBundle, HydratedProp } from "@/lib/espn";
 import { ptDayTime } from "@/lib/time";
+import { edgeCheck, formLines } from "@/lib/edge";
 
 function Fold({
   title,
@@ -144,6 +145,8 @@ export default function GameDetailView({ bundle }: { bundle: DetailBundle }) {
           </p>
         ) : null}
       </Fold>
+
+      <Homework bundle={bundle} />
 
       <Fold title="Show all lines">
         <PropGroups props={props} provider={propProvider} total={propTotal} />
@@ -293,3 +296,81 @@ export default function GameDetailView({ bundle }: { bundle: DetailBundle }) {
 }
 
 export { PropGroups };
+
+/** Quick homework: last-five form, home/away splits, streaks, injuries count, line move, and the model-vs-price edge. */
+function Homework({ bundle }: { bundle: DetailBundle }) {
+  const { game, detail } = bundle;
+  const home = game.home.abbr;
+  const away = game.away.abbr;
+  const move = detail.move;
+  const edge = edgeCheck(detail.projection, move, { home, away });
+  const form = formLines(detail.form, [away, home]);
+  const facts: string[] = [];
+  for (const f of form) {
+    const n = f.w + f.l + f.t;
+    const bits = [`${f.w}-${f.l}${f.t ? `-${f.t}` : ""} in last ${n}`];
+    if (f.streak) bits.push(`on a ${f.streak.startsWith("W") ? "win" : "losing"} streak of ${f.streak.slice(1)}`);
+    if (f.home) bits.push(`${f.home} at home`);
+    if (f.away) bits.push(`${f.away} on the road`);
+    if (f.avgFor != null && f.avgAgainst != null) bits.push(`avg ${f.avgFor}–${f.avgAgainst}`);
+    facts.push(`${f.team}: ${bits.join(", ")}`);
+  }
+  if (move?.spreadHomeOpen != null && move.spreadHome != null && move.spreadHomeOpen !== move.spreadHome) {
+    const d = Math.round((move.spreadHome - move.spreadHomeOpen) * 10) / 10;
+    const sg = (n: number) => (n > 0 ? `+${n}` : String(n));
+    facts.push(`Spread moved ${Math.abs(d)} pts toward ${d < 0 ? home : away} since open (${home} ${sg(move.spreadHomeOpen)} → ${sg(move.spreadHome)}).`);
+  }
+  if (move?.totalOpen != null && move.total != null && move.totalOpen !== move.total) {
+    facts.push(`Total moved ${move.totalOpen} → ${move.total} (${move.total > move.totalOpen ? "up" : "down"}).`);
+  }
+  const outs = detail.injuries.filter((i) => /^(out|doubtful)/i.test(i.status));
+  if (detail.injuries.length) {
+    facts.push(`Injury report: ${outs.length} out/doubtful, ${detail.injuries.length - outs.length} other listed (see Injuries).`);
+  }
+  if (detail.series) facts.push(`Season series: ${detail.series}`);
+  for (const a of detail.ats) facts.push(`${a.team} against the spread: ${a.summary}`);
+  if (!facts.length && !edge) return null;
+  return (
+    <Fold title="Homework & edge" open>
+      {edge ? (
+        <div data-testid="edge-check">
+          <table className="w-full text-[12px] tabular">
+            <thead className="text-zinc-500">
+              <tr>
+                <th className="text-left font-bold">Win chance</th>
+                <th className="text-right font-bold">Market (no vig)</th>
+                <th className="text-right font-bold">ESPN model</th>
+                <th className="text-right font-bold">Gap</th>
+              </tr>
+            </thead>
+            <tbody>
+              {edge.rows.map((r) => (
+                <tr key={r.side} className={edge.lean?.side === r.side ? "text-[color:var(--plus)]" : "text-zinc-200"}>
+                  <td className="font-black">{r.team}</td>
+                  <td className="text-right">{r.market}%</td>
+                  <td className="text-right">{r.model}%</td>
+                  <td className="text-right">{r.gap > 0 ? `+${r.gap}` : r.gap}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[13px] text-zinc-200">{edge.text}</p>
+          <p className="mt-1 text-[10px] text-zinc-500">
+            Model = ESPN&apos;s matchup projection, not Portal&apos;s. Market = {move?.provider ?? "posted"} moneyline with the {edge.hold}% hold removed. A gap is a reason to dig, not a guarantee.
+          </p>
+        </div>
+      ) : null}
+      {facts.length ? (
+        <ul className={`${edge ? "mt-3 " : ""}space-y-1 text-[13px] text-zinc-200`} data-testid="homework-facts">
+          {facts.map((f) => (
+            <li key={f} className="flex gap-2">
+              <span className="text-purple-300" aria-hidden>•</span>
+              <span>{f}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p className="mt-2 text-[10px] text-zinc-500">From ESPN&apos;s game summary: last five, series, injuries and line history. Nothing filled in.</p>
+    </Fold>
+  );
+}

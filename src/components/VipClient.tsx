@@ -6,6 +6,7 @@ import { gameRoute } from "@/lib/gameRoute";
 import { formatPrice } from "@/lib/odds";
 import { refreshVip, useVip } from "@/lib/vipClient";
 import { iapBuy, iapConfig, iapProducts, iapRestore, isNativeApp } from "@/lib/native";
+import { impliedFromAmerican } from "@/lib/chance";
 import { CHANCE_LABEL, VIP_NOTE, type VipPick, type VipRecord, type VipTeaser } from "@/lib/vipCore";
 
 type Row = VipPick | VipTeaser;
@@ -84,6 +85,22 @@ export function RecordStrip({ rec, link = true }: { rec: VipRecord; link?: boole
   );
 }
 
+/** Why the model likes it, in one line: model hit chance vs what the price alone implies. */
+function EdgeLine({ p }: { p: VipPick }) {
+  const implied = impliedFromAmerican(p.odds);
+  if (implied == null) return null;
+  const imp = Math.round(implied * 1000) / 10;
+  const gap = Math.round((p.chance - imp) * 10) / 10;
+  return (
+    <p className="mt-1 text-[12px] text-zinc-300" data-testid="vip-edge">
+      <span className="font-bold text-white">Edge:</span> model {Math.round(p.chance)}% vs price-implied {imp}%{" "}
+      <span className={gap > 0 ? "font-bold text-[color:var(--plus)]" : "text-zinc-400"}>({gap > 0 ? "+" : ""}{gap} pts)</span>
+      {p.recent ? <span className="text-zinc-400"> · hit {p.recent.hits}/{p.recent.games} {p.recent.what}</span> : null}
+      <span className="text-zinc-500"> · model = {p.chanceSource}</span>
+    </p>
+  );
+}
+
 function FullPick({ p }: { p: VipPick }) {
   const { odds } = usePrefs();
   return (
@@ -111,6 +128,7 @@ function FullPick({ p }: { p: VipPick }) {
             </span>
           ) : null}
         </div>
+        <EdgeLine p={p} />
         <ul className="mt-2 space-y-1 text-[13px] leading-snug text-zinc-200">
           {p.reasons.map((r) => (
             <li key={r} className="flex gap-2">
