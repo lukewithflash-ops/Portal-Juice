@@ -12,6 +12,7 @@ import BoxScore from "@/components/BoxScore";
 import { sportLeague } from "@/lib/sports";
 import { getMatch } from "@/lib/sportsFetch";
 import { isRacing, raceHref } from "@/lib/racing";
+import MatchupOnGame from "@/components/MatchupOnGame";
 
 export const revalidate = 2;
 
@@ -65,6 +66,11 @@ export default async function MatchPage({ params }: { params: Promise<Params> })
         ) : (
           <MatchRow m={m} href={null} />
         )}
+        {l.kind === "team" && (league === "ncaam" || league === "wnba") ? (
+          <div className="mt-4">
+            <MatchupOnGame league={league} id={id} />
+          </div>
+        ) : null}
         {l.kind === "tennis" || l.kind === "fight" ? <BoxScore league={league} id={id} live={m.state === "in"} /> : null}
         {stats.length ? (
           <section className="foil-tile mt-4 p-4">

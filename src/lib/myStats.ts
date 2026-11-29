@@ -1,4 +1,4 @@
-/** Your record from the Log. Wins, losses, pushes only: no money, no units. Pure. */
+/** Your record from the Log. Wins, losses, pushes, plus units/ROI from logged odds and stake. Pure. */
 import { pickKind } from "@/lib/ledger";
 import type { Pick } from "@/lib/types";
 

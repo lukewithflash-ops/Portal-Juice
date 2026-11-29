@@ -15,12 +15,13 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     rows: [
       { href: "/vip", label: "💎 Portal VIP", sub: "Daily data-backed picks and the public record" },
       { href: "/vip/record", label: "VIP record", sub: "Every VIP pick, wins and losses" },
+      { href: "/vip/sheet", label: "Bettor's Cheat Sheet", sub: "Every slate game: lines, form, defense and matchups" },
     ],
   },
   {
     title: "You",
     rows: [
-      { href: "/account", label: "Account and settings", sub: "Sign in, sync, handle, alerts" },
+      { href: "/account", label: "Account and settings", sub: "Sign in, sync, alerts, delete account" },
       { href: "/quests", label: "Quests", sub: "Daily goals and streak boosts" },
       { href: "/wrapped", label: "Wrapped", sub: "Your season in one image" },
     ],
@@ -28,6 +29,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   {
     title: "Tools",
     rows: [
+      { href: "/check/odds", label: "Odds calculator", sub: "Implied chance, profit if it hits, no-vig and parlays" },
       { href: "/ask", label: "Ask Portal AI", sub: "Questions about lines, games and your log" },
       { href: "/widget", label: "Widget", sub: "Your live picks on the home screen" },
       { href: "/app", label: "Install the app", sub: "Add Portal Juice to your home screen", web: true },

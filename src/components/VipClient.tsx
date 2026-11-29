@@ -290,8 +290,16 @@ function NativeJoin({ d, onDone }: { d: Data; onDone: () => void }) {
       if (c?.enabled && c.products) void iapProducts(Object.values(c.products)).then((ps) => setPrices(Object.fromEntries(ps.map((p) => [p.identifier, p.priceString]))));
     });
   }, [d.access.signedIn]);
-  if (!cfg?.enabled || !cfg.products || d.access.vip) return null;
-  const price = (p: "yearly" | "monthly") => (prices[cfg.products![p]] ? `${prices[cfg.products![p]]} / ${p === "yearly" ? "year" : "month"}` : d.price[p]);
+  if (d.access.vip || !isNativeApp()) return null;
+  if (!cfg) {
+    return <p className="native-only mt-3 text-center text-[13px] text-zinc-400" data-testid="vip-iap-loading">Loading subscription prices…</p>;
+  }
+  if (!cfg.enabled || !cfg.products) return null;
+  const plans = [
+    { id: "monthly" as const, name: "VIP Monthly", duration: "1 month" },
+    { id: "yearly" as const, name: "VIP Yearly", duration: "1 year" },
+  ];
+  const storePrice = (p: "yearly" | "monthly") => prices[cfg.products![p]] ?? null;
   const run = async (f: () => Promise<boolean>) => {
     setBusy(true);
     setMsg(null);
@@ -306,12 +314,32 @@ function NativeJoin({ d, onDone }: { d: Data; onDone: () => void }) {
   };
   return (
     <div className="native-only mt-3" data-testid="vip-iap">
-      <div className="seg grid grid-cols-2 rounded-xl border border-white/10 p-1 text-[13px] font-bold">
-        {(["yearly", "monthly"] as const).map((p) => (
-          <button key={p} type="button" aria-pressed={plan === p} onClick={() => setPlan(p)} className={"press rounded-lg px-2 py-2 " + (plan === p ? "bg-[color:var(--gold)] text-black" : "text-zinc-300")}>
-            {price(p)}
-          </button>
-        ))}
+      <div className="space-y-2">
+        {plans.map((p) => {
+          const selected = plan === p.id;
+          const price = storePrice(p.id);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setPlan(p.id)}
+              className={"press w-full rounded-xl border px-3 py-2.5 text-left " + (selected ? "border-[color:var(--gold)] bg-[color:var(--gold)]/15" : "border-white/10 bg-white/[0.03]")}
+            >
+              <span className="block text-[15px] font-black text-white">{p.name}</span>
+              <span className="block text-[12px] text-zinc-400">{p.duration} · auto-renewing</span>
+              <span className="mt-0.5 block text-[16px] font-black tabular text-[color:var(--gold)]">{price ?? "Price from the App Store"}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">What’s included</p>
+        <ul className="mt-1 space-y-1 text-[13px] text-zinc-200">
+          <li>Daily VIP picks when the numbers clear the bar, plus the public record</li>
+          <li>Bettor’s Cheat Sheet and side-by-side matchup compares</li>
+          <li>Full prop heat map, line-move alerts, unlimited Ask Portal AI and deeper breakdowns</li>
+        </ul>
       </div>
       {cfg.signedIn ? (
         <button
@@ -320,28 +348,48 @@ function NativeJoin({ d, onDone }: { d: Data; onDone: () => void }) {
           onClick={() =>
             run(async () => {
               const r = await iapBuy(plan);
-              if (r === "error") setMsg("The purchase didn’t go through. You weren’t charged twice. Try Restore.");
+              if (r === "error") setMsg("The purchase didn’t go through. You weren’t charged twice. Try Restore Purchases.");
               return r === "ok";
             })
           }
           className="press mt-2 w-full rounded-xl bg-[color:var(--gold)] px-4 py-3 text-[16px] font-black text-black disabled:opacity-60"
           data-testid="vip-iap-buy"
         >
-          {busy ? "Working…" : "Join VIP"}
+          {busy ? "Working…" : `Subscribe to ${plan === "yearly" ? "VIP Yearly" : "VIP Monthly"}`}
         </button>
       ) : (
         <Link href="/account?next=/vip" className="press mt-2 block w-full rounded-xl bg-[color:var(--gold)] px-4 py-3 text-center text-[16px] font-black text-black">
           Sign in to join VIP
         </Link>
       )}
-      {cfg.signedIn ? (
-        <button type="button" disabled={busy} onClick={() => run(async () => { const ok = await iapRestore(); if (!ok) setMsg("No VIP purchase found on this Apple ID."); return ok; })} className="press mt-2 w-full text-center text-[13px] font-bold text-zinc-300" data-testid="vip-iap-restore">
-          Restore purchase
-        </button>
-      ) : null}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          if (!cfg.signedIn) {
+            window.location.href = "/account?next=/vip";
+            return;
+          }
+          void run(async () => {
+            const ok = await iapRestore();
+            if (!ok) setMsg("No VIP purchase found on this Apple ID.");
+            return ok;
+          });
+        }}
+        className="press mt-2 w-full text-center text-[13px] font-bold text-zinc-300"
+        data-testid="vip-iap-restore"
+      >
+        Restore Purchases
+      </button>
       <p className="mt-1.5 text-center text-[11px] leading-snug text-zinc-500">
-        Renews automatically until canceled. Payment is charged to your Apple ID; cancel any time in Settings &gt; Apple ID &gt; Subscriptions at least 24 hours before renewal.{" "}
-        <Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link>
+        Payment is charged to your Apple ID at confirmation. The subscription renews automatically at the price above until you cancel, at least 24 hours before the end of the current period, in Settings &gt; Apple ID &gt; Subscriptions. Unused time in a free trial, if any, is forfeited when you buy.
+      </p>
+      <p className="mt-1 text-center text-[11px] text-zinc-400">
+        <Link href="/terms" className="underline">Terms of Use</Link>
+        {" · "}
+        <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" className="underline" target="_blank" rel="noopener noreferrer">Apple Standard EULA</a>
+        {" · "}
+        <Link href="/privacy" className="underline">Privacy Policy</Link>
       </p>
       {msg ? <p className="mt-1 text-[12px] text-[color:var(--minus)]">{msg}</p> : null}
     </div>
@@ -350,6 +398,7 @@ function NativeJoin({ d, onDone }: { d: Data; onDone: () => void }) {
 
 const PERKS = [
   ["💎", "Daily VIP picks", "2 to 5 a day, only when the numbers line up. Zero on days nothing clears the bar."],
+  ["📋", "Bettor's Cheat Sheet", "Every slate game: lines, no-vig, form, rest, injuries, defense ranks and player matchups."],
   ["🔥", "Full prop heat map", "Every player, every line, colored by how often it hit."],
   ["📈", "Line-move alerts", "A push when a total or spread in a game you follow moves a full point."],
   ["🧠", "Unlimited Ask Portal AI", "Plus unlimited photo slip reads."],
@@ -419,6 +468,15 @@ export default function VipClient() {
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-black text-white">VIP Data</span>
           <span className="block text-[12px] text-zinc-400">ATS, moneyline and O/U records, splits, money lean and line moves</span>
+        </span>
+        <span className="text-[color:var(--gold)]">→</span>
+      </Link>
+
+      <Link href="/vip/sheet" data-testid="vip-sheet-link" className="flex items-center gap-3 rounded-2xl border border-[color:var(--gold)]/40 bg-gradient-to-r from-[color:var(--gold)]/15 to-transparent p-4">
+        <span className="text-2xl">📋</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-black text-white">Bettor’s Cheat Sheet</span>
+          <span className="block text-[12px] text-zinc-400">Every game on the slate: lines, form, defense ranks and key-player matchups</span>
         </span>
         <span className="text-[color:var(--gold)]">→</span>
       </Link>

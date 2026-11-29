@@ -9,6 +9,7 @@ import MascotSlot from "@/components/MascotSlot";
 import { StyleSection, TipDeck } from "@/components/StatsExtras";
 import { parlayStats } from "@/lib/parlayRecord";
 import { myStats, type Group, type Tally } from "@/lib/myStats";
+import { unitsRoi } from "@/lib/oddsCalc";
 import { getPicks, getServerPicks, subscribe } from "@/lib/pickStore";
 import { SPORT_LABEL, type Sport } from "@/lib/types";
 
@@ -68,6 +69,7 @@ function Heatmap({ days }: { days: Map<string, Tally> }) {
 export default function MyStatsClient() {
   const picks = useSyncExternalStore(subscribe, getPicks, getServerPicks);
   const s = useMemo(() => myStats(picks), [picks]);
+  const money = useMemo(() => unitsRoi(picks), [picks]);
   const pr = useMemo(() => parlayStats(picks), [picks]);
   const [toast, setToast] = useState(0);
   useEffect(() => {
@@ -114,6 +116,12 @@ export default function MyStatsClient() {
               {current > 0 ? current === 1 ? "Won the last one" : `🔥 ${current} straight wins` : current < 0 ? current === -1 ? "Lost the last one" : `${-current} straight losses` : "No streak"}
             </div>
             <div className="text-[11px] text-zinc-500">Longest: {longestWin} W · {longestLoss} L</div>
+            {money.counted ? (
+              <div className="mt-1 text-[13px] tabular text-zinc-300" data-testid="stats-units">
+                {money.profit >= 0 ? "+" : ""}{money.units.toFixed(2)} u · {money.roi == null ? "—" : `${money.roi}%`} ROI
+                <span className="block text-[11px] font-normal text-zinc-500">From your logged odds and stake (1 unit if you didn’t enter a stake). Pushes don’t add to risked.</span>
+              </div>
+            ) : null}
           </div>
         </div>
         {s.last20.length ? (

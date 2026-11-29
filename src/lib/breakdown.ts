@@ -34,7 +34,7 @@ export type LegInput = {
 
 export type Ranked = { value: number; rank: number; of: number };
 
-export type FormGame = { id?: string; result: "W" | "L" | "T"; pf: number; pa: number; opp: string };
+export type FormGame = { id?: string; result: "W" | "L" | "T"; pf: number; pa: number; opp: string; home?: boolean; date?: string };
 
 export type TeamResearch = {
   id: string;
@@ -107,8 +107,10 @@ export type GameResearch = {
   home: TeamResearch;
   away: TeamResearch;
   pitchers: { home: PitcherResearch | null; away: PitcherResearch | null } | null;
-  /** ESPN game leaders (team abbr + name): used to flag key players on the injury report. */
-  leaders?: { team: string; name: string }[];
+  series?: string | null;
+  projection?: { home: number; away: number } | null;
+  /** ESPN game leaders. Extra fields are optional so older callers still type-check. */
+  leaders?: { team: string; name: string; category?: string; line?: string }[];
 };
 
 export type Fact = { label: string; value: string };

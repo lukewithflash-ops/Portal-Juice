@@ -6,6 +6,7 @@ import Milestones from "@/components/Milestones";
 import type { DetailBundle, HydratedProp } from "@/lib/espn";
 import { ptDayTime } from "@/lib/time";
 import { edgeCheck, formLines } from "@/lib/edge";
+import MatchupOnGame from "@/components/MatchupOnGame";
 
 function Fold({
   title,
@@ -147,6 +148,8 @@ export default function GameDetailView({ bundle }: { bundle: DetailBundle }) {
       </Fold>
 
       <Homework bundle={bundle} />
+
+      <MatchupOnGame league={game.league} id={game.id} />
 
       <Fold title="Show all lines">
         <PropGroups props={props} provider={propProvider} total={propTotal} />

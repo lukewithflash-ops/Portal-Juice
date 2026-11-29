@@ -93,7 +93,7 @@ function formFrom(block: Dict, teamId: string): FormGame[] {
     const res = str(ev.gameResult);
     if (hs === null || as === null || !res) continue;
     const home = str(ev.homeTeamId) === teamId;
-    out.push({ id: str(ev.id) ?? undefined, result: res === "W" ? "W" : res === "L" ? "L" : "T", pf: home ? hs : as, pa: home ? as : hs, opp: str(asDict(ev.opponent).abbreviation) ?? "" });
+    out.push({ id: str(ev.id) ?? undefined, result: res === "W" ? "W" : res === "L" ? "L" : "T", pf: home ? hs : as, pa: home ? as : hs, opp: str(asDict(ev.opponent).abbreviation) ?? "", home, date: str(ev.gameDate) ?? undefined });
   }
   return out.slice(0, 5);
 }
@@ -278,7 +278,9 @@ export async function researchGame(leagueId: string, id: string): Promise<GameRe
     home,
     away,
     pitchers,
-    leaders: detail.leaders.map((l) => ({ team: l.team, name: l.name })),
+    series: detail.series ?? null,
+    projection: detail.projection ?? null,
+    leaders: detail.leaders.map((l) => ({ team: l.team, name: l.name, category: l.category, line: l.line })),
   };
 }
 

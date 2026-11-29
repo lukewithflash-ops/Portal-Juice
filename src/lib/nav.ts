@@ -11,6 +11,7 @@ export const SECTIONS: Section[] = [
     subs: [
       { href: "/lines", label: "Lines", exact: true },
       { href: "/vip", label: "💎 VIP" },
+      { href: "/vip/sheet", label: "Sheet" },
       { href: "/games", label: "Games" },
       { href: "/props", label: "Props" },
       { href: "/best", label: "Best" },
@@ -31,6 +32,7 @@ export const SECTIONS: Section[] = [
       { href: "/lines/stats", label: "Stats" },
       { href: "/notes", label: "Notes" },
       { href: "/check", label: "Breakdown" },
+      { href: "/check/odds", label: "Calc" },
     ],
     owns: ["/lines/portfolio", "/lines/stats", "/notes", "/check"],
   },
