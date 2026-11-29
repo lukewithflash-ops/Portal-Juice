@@ -46,9 +46,12 @@ export type TeamResearch = {
   ats: string | null;
   ppg: Ranked | null;
   papg: Ranked | null;
-  /** NFL only: per game, rank 1 = fewest allowed. */
+  /** Football: per game, rank 1 = fewest allowed. */
   passAllowed: Ranked | null;
   rushAllowed: Ranked | null;
+  passTdAllowed?: Ranked | null;
+  rushTdAllowed?: Ranked | null;
+  rzTdPctAllowed?: Ranked | null;
   /** MLB only. */
   batting: { avg: string | null; ops: string | null; runsPerGame: number | null; games: number | null } | null;
   injuries: { name: string; status: string }[];
@@ -66,7 +69,7 @@ export type PitcherResearch = {
   recent: { date: string; ip: number; er: number; k: number; opp: string }[];
 };
 
-export type PlayerGame = { date: string; value: number; home: boolean; opp: string };
+export type PlayerGame = { date: string; value: number; home: boolean; opp: string; carries?: number | null; targets?: number | null };
 
 export type PlayerResearch = {
   id: string;
@@ -161,6 +164,10 @@ const EXTRA_LABEL: Record<string, string> = {
   ra: "Reb + ast",
   stocks: "Steals + blocks",
   receivingTargets: "Targets",
+  anytimeTd: "Anytime TD",
+  rushingTouchdowns: "Rushing TDs",
+  receivingTouchdowns: "Receiving TDs",
+  rushRecTd: "Rush + rec TDs",
   passingAttempts: "Pass attempts",
   rushingAttempts: "Rush attempts",
   interceptions: "Interceptions",
@@ -201,6 +208,10 @@ export const STAT_OPTIONS: Record<string, { key: string; label: string }[]> = {
     { key: "receptions", label: "Receptions" },
     { key: "completions", label: "Pass completions" },
     { key: "passingTouchdowns", label: "Passing TDs" },
+    { key: "rushingTouchdowns", label: "Rushing TDs" },
+    { key: "receivingTouchdowns", label: "Receiving TDs" },
+    { key: "anytimeTd", label: "Anytime TD" },
+    { key: "rushRecTd", label: "Rush + rec TDs" },
   ],
   nhl: [
     { key: "goals", label: "Goals" },
@@ -258,6 +269,12 @@ export function statFromMarket(league: string, market: string): string | null {
   if (/interception/.test(m)) return "interceptions";
   if (/turnover/.test(m)) return "turnovers";
   if (/shots? on (goal|target)|\bsog\b/.test(m) && league !== "nhl") return "shotsOnTarget";
+  // Anytime / rushing / receiving TDs must run before a generic "goal" or "point" match ("touchdown" is not "goal").
+  if (/(first|1st|last)\s*(td|touchdown)/.test(m)) return null;
+  if (/(any\s*time|anytime)\s*(td|touchdown)|td scorer|touchdown scorer|to score (a )?(td|touchdown)/.test(m)) return "anytimeTd";
+  if (/rush.*rec.*(td|touchdown)|(td|touchdown).*(rush.*rec)/.test(m)) return "rushRecTd";
+  if (/receiv.*(td|touchdown)|\brec(\s+|\.)?tds?\b/.test(m)) return "receivingTouchdowns";
+  if (/rush.*(td|touchdown)|\brush(\s+|\.)?tds?\b/.test(m)) return "rushingTouchdowns";
   if (/goal/.test(m) && league !== "nhl") return "totalGoals";
   if (/earned run/.test(m)) return "earnedRuns";
   if (/steal/.test(m)) return "steals";
@@ -440,6 +457,17 @@ export function verdictOf(score: number, pros: Point[], cons: Point[], pickWord:
 export function finalize(base: Omit<LegReport, "score" | "lean">): LegReport {
   const score = [...base.pros, ...base.cons].reduce((s, p) => s + p.weight, 0);
   return { ...base, score, lean: leanOf(score, base.pros, base.cons), verdict: verdictOf(score, base.pros, base.cons, base.pickWord, base.sample) };
+}
+
+/** Shown when a breakdown has no real numbers to print. Never an empty Pros/Cons box. */
+export const PENDING_BREAKDOWN = "Breakdown updates closer to game time";
+
+export type BreakdownView = "full" | "facts" | "pending";
+
+export function breakdownView(r: Pick<LegReport, "pros" | "cons" | "facts">): BreakdownView {
+  if (r.pros.length || r.cons.length) return "full";
+  const useful = r.facts.some((f) => f.value && !/^Not enough data/i.test(f.value) && !/^Add a line/.test(f.value));
+  return useful ? "facts" : "pending";
 }
 
 function sideLeg(input: LegInput, g: GameResearch, kind: "spread" | "moneyline"): LegReport {
@@ -625,12 +653,15 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
   const who = input.athleteName ?? p?.name;
   const base: Omit<LegReport, "score" | "lean" | "facts" | "pros" | "cons"> = { player: who ? { name: who, id: input.athleteId ?? null } : undefined, pickWord: pick, title, sub: g.label, league: g.league, gameId: g.id, sameGameKey: `${g.league}/${g.id}`, implied: input.odds != null ? implied(input.odds) : null, odds: input.odds ?? null, mark: { abbr: p?.team ?? "", img: p?.headshot ?? null, logo: false }, heat: input.athleteId && input.stat && line != null ? { athleteId: input.athleteId, stat: input.stat, line, under: pick === "under" } : undefined };
   if (!p || !p.games.length) {
-    facts.push({ label: "Game log", value: "Not enough data: ESPN has no game log for this player and stat" });
+    if (input.odds != null) facts.push({ label: "Price", value: `${fmtOdds(input.odds)} implies ${pct(implied(input.odds))} to hit` });
     for (const t of [g.away, g.home]) {
       if (!t.id) continue;
       const bits = [t.record ? `${t.record}` : null, t.form.length ? `last ${t.form.length}: ${t.form.map((f) => f.result).join("")}` : null, t.ppg ? `${t.ppg.value} scored per game` : null, t.papg ? `${t.papg.value} allowed per game (${ord(t.papg.rank)} fewest of ${t.papg.of})` : null].filter(Boolean);
       if (bits.length) facts.push({ label: t.abbr, value: bits.join(" · ") });
     }
+    const listed = [...g.home.injuries, ...g.away.injuries].find((i) => who && i.name.toLowerCase() === who.toLowerCase());
+    if (listed) cons.push({ text: `${who} is on the ESPN injury report (${listed.status})`, weight: /out/i.test(listed.status) ? -3 : -1 });
+    if (!facts.length && !pros.length && !cons.length) facts.push({ label: "Game log", value: "Not enough data: ESPN has no game log for this player and stat" });
     return finalize({ ...base, facts, pros, cons });
   }
   if (line == null) {
@@ -696,7 +727,13 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
     const key = input.stat ?? "";
     const pos = (p.position ?? "").toUpperCase();
     const football = g.league === "nfl" || g.league === "ncaaf";
+    const tdStat = /anytimeTd|rushRecTd|rushingTouchdowns|receivingTouchdowns|passingTouchdowns/.test(key);
+    const rushTd = key === "rushingTouchdowns" || ((key === "anytimeTd" || key === "rushRecTd") && /^RB|HB|FB/.test(pos));
+    const passTd = key === "receivingTouchdowns" || key === "passingTouchdowns" || ((key === "anytimeTd" || key === "rushRecTd") && !rushTd);
     const allowed =
+      rushTd && opp.rushTdAllowed ? { r: opp.rushTdAllowed, what: "rush TDs" } :
+      passTd && opp.passTdAllowed ? { r: opp.passTdAllowed, what: "pass TDs" } :
+      tdStat && opp.papg ? { r: opp.papg, what: football ? "points" : "scores" } :
       /passing|completion|passAtt/i.test(key) ? { r: opp.passAllowed, what: "pass yds" } :
       /rushing|longRush|rushAtt/i.test(key) ? { r: opp.rushAllowed, what: "rush yds" } :
       /receiv|reception|longRec|target/i.test(key) ? { r: opp.passAllowed, what: "pass yds" } :
@@ -717,6 +754,43 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
     }
     if (opp.batting && (input.stat === "strikeouts" || input.stat === "earnedRuns") && opp.batting.runsPerGame != null) {
       facts.push({ label: `${opp.abbr} offense`, value: `${opp.batting.runsPerGame} runs/game · AVG ${opp.batting.avg ?? "—"}` });
+    }
+  }
+  // 5b. Usage (carries / targets) and season TD totals from the same ESPN log.
+  const use5 = p.games.slice(0, 5);
+  const avgCarry = use5.some((x) => x.carries != null) ? avg(use5.map((x) => x.carries).filter((n): n is number => n != null)) : null;
+  const avgTgt = use5.some((x) => x.targets != null) ? avg(use5.map((x) => x.targets).filter((n): n is number => n != null)) : null;
+  if (avgCarry != null || avgTgt != null) {
+    const bits = [avgCarry != null ? `${avgCarry} carries` : null, avgTgt != null ? `${avgTgt} targets` : null].filter(Boolean);
+    facts.push({ label: `Last ${use5.length} usage`, value: `${bits.join(", ")} per game` });
+    const tdish = /anytimeTd|rushRecTd|rushingTouchdowns|receivingTouchdowns|rushingYards|receivingYards|receptions/.test(input.stat ?? "");
+    if (tdish && avgCarry != null && avgCarry >= 12) push(over, `Last ${use5.length}: ${avgCarry} carries per game`);
+    if (tdish && avgTgt != null && avgTgt >= 5) push(over, `Last ${use5.length}: ${avgTgt} targets per game`);
+    if (tdish && avgCarry != null && avgCarry <= 6 && avgTgt != null && avgTgt <= 2) push(!over, `Last ${use5.length}: only ${avgCarry} carries and ${avgTgt} targets per game`);
+  }
+  if (/anytimeTd|rushRecTd|Touchdowns/.test(input.stat ?? "") && vals.length) {
+    const scored = vals.filter((v) => v >= 1).length;
+    const per = avg(vals);
+    facts.push({ label: "Season TDs", value: `${r1(vals.reduce((s, x) => s + x, 0))} TDs in ${vals.length} games · ${per} per game · scored in ${scored} of ${vals.length}` });
+    if (vals.length >= 5 && line != null) {
+      if (Math.abs(per - line) >= 0.15) push((per > line) === over, `Season ${per} TDs per game (${scored} of ${vals.length} games with a TD) vs the ${line} line`);
+    }
+  }
+  if (input.odds != null) {
+    const imp = implied(input.odds);
+    facts.push({ label: "Price", value: `${fmtOdds(input.odds)} implies ${pct(imp)} to hit` });
+    if (last10.length >= 5) {
+      const emp = hitCount(last10, line, pick).hit / last10.length;
+      if (Math.abs(emp - imp) >= 0.1) push(emp > imp, `Hit in ${pct(emp)} of last ${last10.length}; the price (${fmtOdds(input.odds)}) implies ${pct(imp)}`);
+    }
+  }
+  if (opp?.rzTdPctAllowed) {
+    const { value, rank, of } = opp.rzTdPctAllowed;
+    facts.push({ label: `${opp.abbr} red zone`, value: `Opponents score a TD on ${value}% of red-zone trips (${ord(rank)} fewest of ${of})` });
+    const tough = rank <= Math.ceil(of / 3);
+    const soft = rank > of - Math.ceil(of / 3);
+    if (/anytimeTd|rushRecTd|Touchdowns/.test(input.stat ?? "") && (tough || soft)) {
+      push(soft === over, `${opp.abbr} red-zone TD rate allowed is the ${soft ? ord(of - rank + 1) + "-highest" : ord(rank) + "-lowest"} (${value}%, ${ord(rank)} of ${of})`);
     }
   }
   // 6. Game script from the spread and total.

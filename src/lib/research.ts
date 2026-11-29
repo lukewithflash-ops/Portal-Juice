@@ -46,9 +46,9 @@ const standings = (league: League) =>
     { revalidate: 6 * 3600 }
   )();
 
-type DefRow = { id: string; pass: number; rush: number };
+type DefRow = { id: string; pass: number; rush: number; passTd: number | null; rushTd: number | null; rzTdPct: number | null };
 
-/** NFL pass and rush yards allowed per game, every team. One call per team, cached for hours. */
+/** NFL pass/rush yards and TDs allowed, every team. One call per team, cached for hours. */
 const nflDefense = unstable_cache(
   async (): Promise<DefRow[]> => {
     const league = leagueById("nfl") as League;
@@ -71,7 +71,15 @@ const nflDefense = unstable_cache(
             num(asList(opp.find((c) => c.name === cat)?.stats).map(asDict).find((s) => s.name === name)?.value);
           const pass = get("passing", "netPassingYardsPerGame");
           const rush = get("rushing", "rushingYardsPerGame");
-          if (pass !== null && rush !== null) rows.push({ id, pass, rush });
+          const pts = get("scoring", "totalPoints") ?? get("passing", "totalPoints");
+          const ppg = get("scoring", "totalPointsPerGame") ?? get("passing", "totalPointsPerGame");
+          const games = pts != null && ppg ? pts / ppg : null;
+          const passTdRaw = get("passing", "passingTouchdowns");
+          const rushTdRaw = get("rushing", "rushingTouchdowns");
+          const passTd = passTdRaw != null && games ? r1(passTdRaw / games) : passTdRaw;
+          const rushTd = rushTdRaw != null && games ? r1(rushTdRaw / games) : rushTdRaw;
+          const rzTdPct = get("miscellaneous", "redzoneTouchdownPct");
+          if (pass !== null && rush !== null) rows.push({ id, pass, rush, passTd, rushTd, rzTdPct });
         } catch {
           /* skip a team */
         }
@@ -79,7 +87,7 @@ const nflDefense = unstable_cache(
     );
     return rows;
   },
-  ["pj-nfl-defense"],
+  ["pj-nfl-defense-v2"],
   { revalidate: 12 * 3600 }
 );
 
@@ -194,6 +202,9 @@ export async function researchGame(leagueId: string, id: string): Promise<GameRe
   const papgRank = rankAll(stand.map((s) => ({ id: s.id, value: s.papg })), false);
   const passRank = rankAll(defense.map((s) => ({ id: s.id, value: s.pass })), false);
   const rushRank = rankAll(defense.map((s) => ({ id: s.id, value: s.rush })), false);
+  const passTdRank = rankAll(defense.filter((s) => s.passTd != null).map((s) => ({ id: s.id, value: s.passTd as number })), false);
+  const rushTdRank = rankAll(defense.filter((s) => s.rushTd != null).map((s) => ({ id: s.id, value: s.rushTd as number })), false);
+  const rzTdRank = rankAll(defense.filter((s) => s.rzTdPct != null).map((s) => ({ id: s.id, value: s.rzTdPct as number })), false);
 
   const five = asList(summary.lastFiveGames).map(asDict);
   const ats = detail.ats;
@@ -218,6 +229,9 @@ export async function researchGame(leagueId: string, id: string): Promise<GameRe
       papg: papgRank.get(tid) ?? null,
       passAllowed: passRank.get(tid) ?? null,
       rushAllowed: rushRank.get(tid) ?? null,
+      passTdAllowed: passTdRank.get(tid) ?? null,
+      rushTdAllowed: rushTdRank.get(tid) ?? null,
+      rzTdPctAllowed: rzTdRank.get(tid) ?? null,
       batting: league.id === "mlb" ? await teamBatting(league, tid) : null,
       injuries: detail.injuries.filter((i) => i.team === abbr).map((i) => ({ name: i.name, status: i.status })),
     };

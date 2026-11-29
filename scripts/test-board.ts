@@ -53,7 +53,7 @@ import { isDraftKings, pickDk } from "../src/lib/book";
 import { parseSlipText, safeSlipUrl } from "../src/lib/slip";
 import { choosePortalPick, gradePortalPick, portalRecord } from "../src/lib/portalPick";
 import { rankLeaders, cleanLeg, cleanLeaderHandle } from "../src/lib/leaderRank";
-import { analyzeLeg, checkHref, hitCount, legFromLogged, legsFromParam, median, parlayMath, recentEra, statFromMarket, windMph, type GameResearch, type LegReport, type PlayerResearch, type TeamResearch } from "../src/lib/breakdown";
+import { analyzeLeg, breakdownView, checkHref, hitCount, legFromLogged, legsFromParam, median, parlayMath, recentEra, statFromMarket, windMph, type GameResearch, type LegReport, type PlayerResearch, type TeamResearch } from "../src/lib/breakdown";
 import { logValue, parseGameLog, parseStandings, rankAll } from "../src/lib/researchParse";
 import { pickKind, summarize } from "../src/lib/ledger";
 import { marketFavorites, biggestMoves, hotTrends, mvpHomework } from "../src/lib/best";
@@ -851,6 +851,39 @@ t("prop with too few games says not enough data", () => {
   assert.equal(none.lean, "none");
 });
 
+t("anytime TD props use the game log, usage, opponent TD rank and price", () => {
+  const games = [
+    { date: "2026-11-23", value: 1, home: true, opp: "NO", carries: 16, targets: 5 },
+    { date: "2026-11-16", value: 1, home: false, opp: "CAR", carries: 19, targets: 7 },
+    { date: "2026-11-09", value: 0, home: true, opp: "NE", carries: 19, targets: 1 },
+    { date: "2026-11-02", value: 0, home: false, opp: "NE", carries: 15, targets: 4 },
+    { date: "2026-10-26", value: 0, home: true, opp: "MIA", carries: 14, targets: 3 },
+    { date: "2026-10-19", value: 1, home: false, opp: "SF", carries: 18, targets: 4 },
+    { date: "2026-10-12", value: 2, home: true, opp: "BUF", carries: 20, targets: 6 },
+    { date: "2026-10-05", value: 0, home: true, opp: "WAS", carries: 12, targets: 2 },
+    { date: "2026-09-28", value: 1, home: false, opp: "CAR", carries: 17, targets: 3 },
+    { date: "2026-09-21", value: 1, home: true, opp: "MIN", carries: 15, targets: 5 },
+  ];
+  const g = gameR({
+    league: "nfl",
+    label: "ATL @ MIN",
+    home: team("MIN", { rushTdAllowed: { value: 0.6, rank: 8, of: 32 }, rzTdPctAllowed: { value: 37.5, rank: 6, of: 32 } }),
+    away: team("ATL"),
+  });
+  const p = player(games.map((x) => x.value), { teamId: "ATL", team: "ATL", name: "Bijan Robinson", position: "RB", games });
+  // player() may overwrite games — set explicitly
+  p.games = games;
+  const r = analyzeLeg({ league: "nfl", gameId: "1", kind: "prop", athleteId: "9", athleteName: "Bijan Robinson", stat: "anytimeTd", market: "anytime touchdown", line: 0.5, pick: "over", odds: -110 }, g, p);
+  assert.ok(r.pros.length + r.cons.length > 0, JSON.stringify({ pros: r.pros, cons: r.cons, facts: r.facts }));
+  assert.ok(r.facts.some((f) => f.label === "Season TDs" && /7 TDs in 10 games/.test(f.value)), JSON.stringify(r.facts));
+  assert.ok(r.facts.some((f) => /carries/.test(f.value) && /targets/.test(f.value)), JSON.stringify(r.facts));
+  assert.ok(r.facts.some((f) => f.label === "MIN defense" && /rush TDs/.test(f.value)), JSON.stringify(r.facts));
+  assert.ok(r.facts.some((f) => f.label === "Price" && /implies/.test(f.value)));
+  assert.equal(breakdownView(r), "full");
+  const empty = analyzeLeg({ league: "nfl", gameId: "1", kind: "prop", stat: "anytimeTd", line: 0.5, pick: "over" }, gameR(), null);
+  assert.equal(breakdownView(empty), "pending");
+});
+
 t("MLB starter edge and line move drive a moneyline", () => {
   const pit = (name: string, era: number) => ({ id: name, name, hand: "Left", era, eraRank: null, whip: 1.1, k: 150, record: "10-5", recent: [{ date: "2026-10-01", ip: 6, er: 1, k: 7, opp: "X" }, { date: "2026-09-25", ip: 5.1, er: 3, k: 5, opp: "Y" }] });
   const g = gameR({
@@ -1020,7 +1053,7 @@ t("three favorite picks: only good leans, best first, says when short", () => {
   assert.equal(r.picks[0].score, 5);
   assert.equal(r.picks[0].reason, "pro 2 7 of 10");
   assert.ok(r.note && /Only 2 of the 3/.test(r.note));
-  assert.ok(rankTopPicks([{ leg, report: rep(0, "bad", 0) }]).note?.startsWith("Not enough data"));
+  assert.ok(rankTopPicks([{ leg, report: rep(0, "bad", 0) }]).note?.includes("none of the") || rankTopPicks([{ leg, report: rep(0, "bad", 0) }]).note?.includes("None of the"));
 });
 
 t("your players: names tagged in play text, player alert when an over leg moves", () => {
@@ -1208,7 +1241,7 @@ t("our lean: picks the strongest side, or says not enough data", () => {
   assert.equal(leanCandidates(leanGame()).length, 6);
   const thin = chooseLean(leanGame());
   assert.equal(thin.kind, "none");
-  if (thin.kind === "none") assert.match(thin.reason, /Not enough data|No side stands out/);
+  if (thin.kind === "none") assert.match(thin.reason, /Breakdown updates closer to game time|No side stands out/);
   const g = leanGame();
   g.home.form = [1, 2, 3, 4, 5].map((i) => ({ result: "W" as const, pf: 30, pa: 14, opp: "X" + i }));
   g.away.form = [1, 2, 3, 4, 5].map((i) => ({ result: "L" as const, pf: 10, pa: 27, opp: "Y" + i }));
@@ -1337,6 +1370,8 @@ t("breakdown markets: game-log math for combos, fantasy, longest", () => {
   assert.equal(logValue(fb, row, "longPassing"), 13);
   assert.equal(logValue(fb, row, "passRushYds"), 128);
   assert.equal(logValue(fb, row, "rushRecYds"), 66);
+  assert.equal(logValue(fb, row, "anytimeTd"), 2);
+  assert.equal(logValue(fb, row, "rushRecTd"), 2);
   const bb = ["minutes", "points", "totalRebounds", "assists", "steals", "blocks", "turnovers", "fieldGoalsMade-fieldGoalsAttempted", "fieldGoalPct", "threePointFieldGoalsMade-threePointFieldGoalsAttempted"];
   const br = ["39", "19", "3", "6", "2", "0", "4", "7-15", "46.7", "3-8"];
   // 19 + 3.6 + 9 + 6 + 0 - 4 = 33.6
@@ -1349,6 +1384,11 @@ t("breakdown markets: game-log math for combos, fantasy, longest", () => {
   assert.equal(statFromMarket("nfl", "rushing + receiving yards"), "rushRecYds");
   assert.equal(statFromMarket("wnba", "points + assists"), "pa");
   assert.equal(statFromMarket("epl", "shots on goal"), "shotsOnTarget");
+  assert.equal(statFromMarket("nfl", "anytime touchdown"), "anytimeTd");
+  assert.equal(statFromMarket("nfl", "Anytime TD"), "anytimeTd");
+  assert.equal(statFromMarket("nfl", "rush tds"), "rushingTouchdowns");
+  assert.equal(statFromMarket("nfl", "receiving touchdowns"), "receivingTouchdowns");
+  assert.equal(statFromMarket("nfl", "first touchdown scorer"), null);
   const manual = legFromLogged({ subject: "Chelsea Gray", market: "points", selection: "Over", line: 7.5, odds: 0 });
   assert.ok(manual && manual.kind === "prop" && manual.gameId === "", "a manual leg still breaks down");
 });

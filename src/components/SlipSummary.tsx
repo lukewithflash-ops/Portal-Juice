@@ -6,7 +6,7 @@ import { LEAN_NOTE, type LegInput, type LegReport, type ParlayReport } from "@/l
 
 type Res = { reports: LegReport[]; parlay: ParlayReport | null };
 
-const LEAN_WORD: Record<LegReport["lean"], string> = { strong: "Strong", good: "Good", neutral: "Even", bad: "Weak", none: "Not enough data" };
+const LEAN_WORD: Record<LegReport["lean"], string> = { strong: "Strong", good: "Good", neutral: "Even", bad: "Weak", none: "Pending" };
 
 /** One saved slip in the Log: a Break it down button, plus a collapsed summary read from the same engine. */
 export default function SlipSummary({ legs, href, auto }: { legs: LegInput[]; href: string; auto: boolean }) {

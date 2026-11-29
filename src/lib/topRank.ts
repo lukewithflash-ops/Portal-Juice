@@ -51,7 +51,7 @@ export function rankTopPicks(rows: { leg: LegInput; report: LegReport }[], n = 3
     picks.length === n
       ? null
       : picks.length === 0
-        ? `Not enough data: none of the ${rows.length} legs checked lean good by the numbers.`
+        ? `None of the ${rows.length} legs checked lean good by the numbers.`
         : `Only ${picks.length} of the ${rows.length} legs checked lean good by the numbers.`;
   return { picks, considered: rows.length, note, at: new Date().toISOString() };
 }

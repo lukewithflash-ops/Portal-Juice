@@ -1,6 +1,6 @@
 /** "Our lean" for one game: the strongest of moneyline, spread, and total by the breakdown engine. Pure. */
 import { factorCheck, whyInjuries, type FactorCtx } from "@/lib/whyCore";
-import { analyzeLeg, type GameResearch, type LegInput, type LegReport } from "@/lib/breakdown";
+import { analyzeLeg, PENDING_BREAKDOWN, type GameResearch, type LegInput, type LegReport } from "@/lib/breakdown";
 
 export type GameLean =
   | { kind: "lean"; leg: LegInput; report: LegReport; points: { text: string; weight: number; pro: boolean }[] }
@@ -27,9 +27,9 @@ export function leanCandidates(g: GameResearch): LegInput[] {
 }
 
 export function chooseLean(g: GameResearch | null): GameLean {
-  if (!g) return { kind: "none", reason: "Not enough data. ESPN has no research for this game yet." };
+  if (!g) return { kind: "none", reason: PENDING_BREAKDOWN };
   const legs = leanCandidates(g);
-  if (!legs.length) return { kind: "none", reason: "Not enough data. No moneyline, spread, or total posted yet." };
+  if (!legs.length) return { kind: "none", reason: PENDING_BREAKDOWN };
   // Injuries (key = ESPN game leader) and open-to-now line move: a hard flag drops that side.
   const o = g.odds;
   const ctx: FactorCtx = {
@@ -46,7 +46,7 @@ export function chooseLean(g: GameResearch | null): GameLean {
   const n = (r: LegReport) => r.pros.length + r.cons.length;
   rows.sort((a, b) => b.report.score - a.report.score || n(b.report) - n(a.report));
   const best = rows[0];
-  if (n(best.report) < 2) return { kind: "none", reason: "Not enough data. Fewer than two numbers to weigh." };
+  if (n(best.report) < 2) return { kind: "none", reason: PENDING_BREAKDOWN };
   if (best.report.score <= 0) return { kind: "none", reason: "No side stands out by the numbers." };
   const points = [
     ...best.report.pros.map((p) => ({ ...p, pro: true })),

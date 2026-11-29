@@ -7,7 +7,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   LEAN_NOTE,
+  PENDING_BREAKDOWN,
   STAT_OPTIONS,
+  breakdownView,
   leanFill,
   legLabel,
   legsFromParam,
@@ -586,55 +588,74 @@ function LegPanel({ r, flag }: { r: LegReport; flag: "weakest" | "strongest" | n
           ) : null}
         </div>
         {r.player ? <PastNotes name={r.player.name} id={r.player.id} /> : null}
-        <LeanMeter r={r} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <PointList title="Pros" tone="plus" start={1} items={r.pros.map((p) => p.text)} empty="No pros from the numbers." />
-          <PointList title="Cons" tone="minus" start={r.pros.length + 1} items={r.cons.map((p) => p.text)} empty="No cons from the numbers." />
-        </div>
-        {r.hidden && r.hidden.pros + r.hidden.cons > 0 ? (
-          <a href="/vip" className="web-only block rounded-xl border border-[color:var(--gold)]/40 px-3 py-2 text-[12px] font-bold text-[color:var(--gold)]" data-testid="breakdown-more">
-            🔒 {r.hidden.pros + r.hidden.cons} more reason{r.hidden.pros + r.hidden.cons === 1 ? "" : "s"} ({r.hidden.pros} for, {r.hidden.cons} against). VIP sees every one →
-          </a>
-        ) : null}
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-[12px] font-semibold text-purple-200/80">
-          {open ? "Hide the numbers" : `The numbers (${r.facts.length})`}
-        </button>
-        {open ? (
-          <dl className="space-y-1.5 border-t border-zinc-800 pt-2">
-            {r.facts.map((f, i) => (
-              <div key={i} className="text-[12px] leading-snug">
-                <dt className="font-bold text-zinc-300">{f.label}</dt>
-                <dd className="tabular text-zinc-400">{f.value}</dd>
+        {breakdownView(r) === "pending" ? (
+          <p className="text-[13px] text-zinc-400">{PENDING_BREAKDOWN}</p>
+        ) : (
+          <>
+            {breakdownView(r) === "full" ? <LeanMeter r={r} /> : <p className="text-[12px] font-semibold text-zinc-300">What ESPN has so far</p>}
+            {r.pros.length || r.cons.length ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {r.pros.length ? <PointList title="Pros" tone="plus" start={1} items={r.pros.map((p) => p.text)} /> : null}
+                {r.cons.length ? <PointList title="Cons" tone="minus" start={r.pros.length + 1} items={r.cons.map((p) => p.text)} /> : null}
               </div>
-            ))}
-          </dl>
-        ) : null}
+            ) : null}
+            {r.hidden && r.hidden.pros + r.hidden.cons > 0 ? (
+              <a href="/vip" className="web-only block rounded-xl border border-[color:var(--gold)]/40 px-3 py-2 text-[12px] font-bold text-[color:var(--gold)]" data-testid="breakdown-more">
+                🔒 {r.hidden.pros + r.hidden.cons} more reason{r.hidden.pros + r.hidden.cons === 1 ? "" : "s"} ({r.hidden.pros} for, {r.hidden.cons} against). VIP sees every one →
+              </a>
+            ) : null}
+            {r.facts.length ? (
+              breakdownView(r) === "facts" ? (
+                <dl className="space-y-1.5 border-t border-zinc-800 pt-2">
+                  {r.facts.map((f, i) => (
+                    <div key={i} className="text-[12px] leading-snug">
+                      <dt className="font-bold text-zinc-300">{f.label}</dt>
+                      <dd className="tabular text-zinc-400">{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <>
+                  <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-[12px] font-semibold text-purple-200/80">
+                    {open ? "Hide the numbers" : `The numbers (${r.facts.length})`}
+                  </button>
+                  {open ? (
+                    <dl className="space-y-1.5 border-t border-zinc-800 pt-2">
+                      {r.facts.map((f, i) => (
+                        <div key={i} className="text-[12px] leading-snug">
+                          <dt className="font-bold text-zinc-300">{f.label}</dt>
+                          <dd className="tabular text-zinc-400">{f.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                </>
+              )
+            ) : null}
+          </>
+        )}
       </div>
     </article>
   );
 }
 
-function PointList({ title, tone, items, empty, start = 1 }: { title: string; tone: "plus" | "minus"; items: string[]; empty: string; start?: number }) {
+function PointList({ title, tone, items, start = 1 }: { title: string; tone: "plus" | "minus"; items: string[]; start?: number }) {
   const color = tone === "plus" ? "var(--plus)" : "var(--minus)";
   return (
     <div>
       <h4 className="text-[10px] font-black uppercase tracking-[0.2em]" style={{ color }}>
         {title}
       </h4>
-      {items.length ? (
-        <ul className="mt-1 space-y-1">
-          {items.map((t, i) => (
-            <li key={i} className="flex gap-1.5 text-[13px] leading-snug text-zinc-200">
-              <span className="font-black" style={{ color }}>
-                {start + i}.{tone === "plus" ? "+" : "−"}
-              </span>
-              <span>{t}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-1 text-[12px] text-zinc-500">{empty}</p>
-      )}
+      <ul className="mt-1 space-y-1">
+        {items.map((t, i) => (
+          <li key={i} className="flex gap-1.5 text-[13px] leading-snug text-zinc-200">
+            <span className="font-black" style={{ color }}>
+              {start + i}.{tone === "plus" ? "+" : "−"}
+            </span>
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

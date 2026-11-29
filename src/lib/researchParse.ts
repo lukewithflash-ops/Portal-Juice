@@ -112,6 +112,15 @@ export function logValue(names: string[], stats: unknown[], key: string): number
     const a = cell("assists");
     return p === null || r === null || a === null ? null : p + r + a;
   }
+  if (key === "rushRecTd") {
+    if (cell("rushingTouchdowns") === null && cell("receivingTouchdowns") === null) return null;
+    return opt("rushingTouchdowns") + opt("receivingTouchdowns");
+  }
+  if (key === "anytimeTd") {
+    const parts = ["rushingTouchdowns", "receivingTouchdowns", "kickReturnTouchdowns", "puntReturnTouchdowns", "interceptionTouchdowns", "defensiveTouchdowns", "returnTouchdowns"];
+    if (parts.every((k) => cell(k) === null)) return null;
+    return parts.reduce((s, k) => s + opt(k), 0);
+  }
   return cell(key);
 }
 
@@ -129,11 +138,20 @@ export function parseGameLog(data: unknown, key: string): PlayerGame[] {
         const ev = asDict(evRaw);
         const eid = str(ev.eventId);
         if (!eid || seen.has(eid)) continue;
-        const v = logValue(names, asList(ev.stats), key);
+        const stats = asList(ev.stats);
+        const v = logValue(names, stats, key);
         if (v === null) continue;
         seen.add(eid);
         const m = asDict(meta[eid]);
-        rows.push({ date: str(m.gameDate) ?? "", value: v, home: str(m.atVs) === "vs", opp: str(asDict(m.opponent).abbreviation) ?? "" });
+        const col = (n: string) => logValue(names, stats, n);
+        rows.push({
+          date: str(m.gameDate) ?? "",
+          value: v,
+          home: str(m.atVs) === "vs",
+          opp: str(asDict(m.opponent).abbreviation) ?? "",
+          carries: col("rushingAttempts"),
+          targets: col("receivingTargets"),
+        });
       }
     }
   }
