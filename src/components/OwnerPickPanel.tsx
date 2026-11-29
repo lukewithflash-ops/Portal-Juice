@@ -2,6 +2,7 @@ import Link from "next/link";
 import { gameRoute } from "@/lib/gameRoute";
 import { DAILY_PICK_NAME, ownerPickText } from "@/lib/ownerPick";
 import type { OwnerSlotView } from "@/lib/ownerPickStore";
+import { ptDayTime } from "@/lib/time";
 
 export function OwnerPickPanel({ slot, view, locked = false }: { slot: "vip" | "free"; view: OwnerSlotView; locked?: boolean }) {
   const { pick, record } = view;
@@ -19,7 +20,7 @@ export function OwnerPickPanel({ slot, view, locked = false }: { slot: "vip" | "
           <p className="mt-2 text-sm text-zinc-300">{pick ? "Today's VIP pick is posted." : `${DAILY_PICK_NAME} drops soon.`} <Link href="/vip" className="font-bold text-[color:var(--gold)]">VIP only</Link></p>
         ) : pick ? (
           <Link href={gameRoute(pick.league, pick.gameId)} className="mt-2 block">
-            <div className="text-[13px] text-zinc-400">{pick.label}</div>
+            <div className="text-[13px] text-zinc-400">{pick.label} · {pick.start ? ptDayTime(pick.start) : ""}</div>
             <div className="flex items-baseline gap-3">
               <span className="big-num text-4xl font-black text-[color:var(--flat)]">{ownerPickText(pick)}</span>
               {pick.odds ? <span className="tabular text-lg font-bold text-zinc-300">{pick.odds}</span> : null}
