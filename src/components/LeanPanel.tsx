@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LeanMeter } from "@/components/CheckClient";
 import { checkHref, LEAN_NOTE } from "@/lib/breakdown";
 import { chooseLean } from "@/lib/gameLean";
+import WhyLeanBlock from "@/components/WhyLeanBlock";
 import { researchGame } from "@/lib/research";
 
 /** "Our lean" with the homework behind it. Server-rendered from ESPN numbers only. */
@@ -44,6 +45,7 @@ export default async function LeanPanel({ league, id }: { league: string; id: st
               </li>
             ))}
           </ul>
+          <WhyLeanBlock why={lean.why} />
         </>
       )}
     </section>

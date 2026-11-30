@@ -1284,6 +1284,8 @@ t("our lean: picks the strongest side, or says not enough data", () => {
     assert.ok(lean.points.every((p) => /\d/.test(p.text)), "every point quotes a number");
     // Spread slot is a point number, never a price.
     if (lean.leg.kind === "spread") assert.equal(lean.report.title, "BBB -3.5");
+    assert.ok(lean.why.factors.length >= 2 && lean.why.factors.length <= 5);
+    assert.ok(lean.why.flip.length >= 1);
   }
 });
 

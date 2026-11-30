@@ -2,7 +2,7 @@ import { pickDk } from "@/lib/book";
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { getJson, getGameDetail } from "@/lib/espn";
-import type { FormGame, GameResearch, PitcherResearch, PlayerResearch, TeamResearch } from "@/lib/breakdown";
+import type { FormGame, GameResearch, GoalieResearch, PitcherResearch, PlayerResearch, TeamResearch } from "@/lib/breakdown";
 import { americanNumber, parseOddsMove, parseSummaryDetail } from "@/lib/detail";
 import { leagueById, type League } from "@/lib/slate";
 import { sportLeague } from "@/lib/sports";
@@ -176,6 +176,29 @@ async function pitcher(league: League, raw: Dict): Promise<PitcherResearch | nul
   return out;
 }
 
+
+async function goalie(league: League, raw: Dict): Promise<GoalieResearch | null> {
+  const a = asDict(raw.athlete);
+  const id = str(a.id) ?? (raw.playerId != null ? String(raw.playerId) : null);
+  const name = str(a.displayName) ?? str(a.fullName);
+  if (!id || !name) return null;
+  const out: GoalieResearch = { id, name, gaa: null, svPct: null, record: null };
+  try {
+    const ath = asDict(await getJson(`${web(league)}/athletes/${id}`));
+    const at = asDict(ath.athlete);
+    for (const s of asList(asDict(at.statsSummary).statistics).map(asDict)) {
+      const ab = (str(s.abbreviation) ?? "").toUpperCase();
+      const nm = (str(s.name) ?? "").toLowerCase();
+      if (ab === "GAA" || nm === "gaa" || nm.includes("goalsagainstaverage")) out.gaa = num(s.value);
+      else if (ab === "SV%" || ab === "SVPCT" || nm.includes("savepct") || nm.includes("savepercentage")) out.svPct = num(s.value);
+      else if (ab === "W-L" || nm === "record") out.record = str(s.displayValue);
+    }
+  } catch {
+    /* name is still usable */
+  }
+  return out;
+}
+
 function priceNum(raw: string | null | undefined): number | null {
   return americanNumber(raw ?? null);
 }
@@ -239,6 +262,7 @@ export async function researchGame(leagueId: string, id: string): Promise<GameRe
   const [home, away] = await Promise.all([team(h), team(a)]);
 
   let pitchers: GameResearch["pitchers"] = null;
+  let goalies: GameResearch["goalies"] = null;
   if (league.id === "mlb") {
     const prob = (c: Dict) => asList(c.probables).map(asDict).find((p) => /probable/i.test(str(p.name) ?? "") || str(p.abbreviation) === "SP");
     // The scoreboard sometimes has probables the summary lacks.
@@ -258,6 +282,31 @@ export async function researchGame(leagueId: string, id: string): Promise<GameRe
     }
     const [ph, pa] = await Promise.all([hp ? pitcher(league, hp) : null, ap ? pitcher(league, ap) : null]);
     pitchers = { home: ph, away: pa };
+  } else if (league.id === "nhl") {
+    const prob = (c: Dict) =>
+      asList(c.probables).map(asDict).find((p) => {
+        const pos = str(asDict(asDict(p.athlete).position).abbreviation) ?? str(p.abbreviation) ?? str(p.position) ?? "";
+        const posName = str(asDict(asDict(p.athlete).position).displayName) ?? str(asDict(p.athlete).positionName) ?? "";
+        return /^g$/i.test(pos) || /goalie|goaltender/i.test(posName);
+      });
+    let hp = prob(h);
+    let ap = prob(a);
+    if (!hp || !ap) {
+      try {
+        const day = (str(comp.date) ?? "").slice(0, 10).replace(/-/g, "");
+        const sb = asDict(await getJson(`${site(league)}/scoreboard?dates=${day}`));
+        const ev = asList(sb.events).map(asDict).find((e) => str(e.id) === id);
+        const cs = asList(asDict(asList(ev?.competitions)[0]).competitors).map(asDict);
+        hp = hp ?? prob(cs.find((x) => x.homeAway === "home") ?? {});
+        ap = ap ?? prob(cs.find((x) => x.homeAway === "away") ?? {});
+      } catch {
+        /* no probables */
+      }
+    }
+    if (hp || ap) {
+      const [gh, ga] = await Promise.all([hp ? goalie(league, hp) : null, ap ? goalie(league, ap) : null]);
+      if (gh || ga) goalies = { home: gh, away: ga };
+    }
   }
 
   const venue = asDict(asDict(summary.gameInfo).venue);
@@ -292,6 +341,7 @@ export async function researchGame(leagueId: string, id: string): Promise<GameRe
     home,
     away,
     pitchers,
+    goalies,
     series: detail.series ?? null,
     projection: detail.projection ?? null,
     leaders: detail.leaders.map((l) => ({ team: l.team, name: l.name, category: l.category, line: l.line })),

@@ -5,6 +5,7 @@ import { espnImg } from "@/lib/espnImg";
 import { ptTime } from "@/components/VipClient";
 import { DASH } from "@/lib/cheatSheetFormat";
 import { SHEET_LEAGUES, isSheetTeaser, type SheetLeagueId, type SheetPayload, type SheetRow, type SheetTeaser } from "@/lib/cheatSheetShared";
+import WhyLeanBlock from "@/components/WhyLeanBlock";
 import MatchupCompare from "@/components/MatchupCompare";
 import { useVip } from "@/lib/vipClient";
 
@@ -45,6 +46,7 @@ function GameCard({ row }: { row: SheetRow }) {
         <div className="col-span-2 sm:col-span-1"><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Injuries</dt><dd className="text-[11px] leading-snug text-zinc-300">{row.away.abbr}: {injLine(row, "away")}<br />{row.home.abbr}: {injLine(row, "home")}</dd></div>
       </dl>
       {row.edgeFlag ? <p className="mt-2 rounded-lg bg-[color:var(--gold)]/10 px-2 py-1.5 text-[12px] leading-snug text-[color:var(--gold)]">{row.edge}</p> : null}
+      {row.whyLean ? <WhyLeanBlock why={row.whyLean} /> : null}
 
       <button type="button" onClick={() => setOpen((v) => !v)} className="press mt-2 text-[12px] font-bold text-zinc-300" data-testid="sheet-matchup-toggle" aria-expanded={open}>
         {open ? "Hide matchup" : "Defense & players"}

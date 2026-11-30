@@ -69,6 +69,14 @@ export type PitcherResearch = {
   recent: { date: string; ip: number; er: number; k: number; opp: string }[];
 };
 
+export type GoalieResearch = {
+  id: string;
+  name: string;
+  gaa: number | null;
+  svPct: number | null;
+  record: string | null;
+};
+
 export type PlayerGame = { date: string; value: number; home: boolean; opp: string; carries?: number | null; targets?: number | null };
 
 export type PlayerResearch = {
@@ -110,6 +118,8 @@ export type GameResearch = {
   home: TeamResearch;
   away: TeamResearch;
   pitchers: { home: PitcherResearch | null; away: PitcherResearch | null } | null;
+  /** NHL probable starters, when ESPN lists them. */
+  goalies?: { home: GoalieResearch | null; away: GoalieResearch | null } | null;
   series?: string | null;
   projection?: { home: number; away: number } | null;
   /** ESPN game leaders. Extra fields are optional so older callers still type-check. */

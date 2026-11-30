@@ -113,6 +113,30 @@ assert.equal(portal!.odds, null);
 assert.equal(portal!.units, null, "no invented price, so no units");
 assert.equal(portal!.postedAt, null);
 
+const portalLoss = rowFromPortal({
+  date: "20261114",
+  league: "nfl",
+  gameId: "3",
+  label: "CHI @ GB",
+  awayAbbr: "CHI",
+  homeAbbr: "GB",
+  kind: "total",
+  side: "Under",
+  line: 41.5,
+  open: 40,
+  homeSpread: null,
+  provider: "DraftKings",
+  start: "2026-11-14T18:00:00Z",
+  homework: "",
+  result: "miss",
+  final: "CHI 20 – GB 24",
+} as PortalPick);
+assert.ok(portalLoss);
+assert.equal(portalLoss!.result, "loss");
+assert.equal(portalLoss!.units, null, "unpriced portal losses are not counted as -1u");
+assert.equal(officialTally([portal!, portalLoss!]).units, 0);
+assert.equal(officialTally([portal!, portalLoss!]).counted, 0);
+
 const board = buildOfficialBoard([win!, miss!, vipLoss!, portal!, futureVip], now);
 assert.equal(board.rows.length, 4, "future VIP excluded; losses included");
 assert.ok(board.rows.some((r) => r.result === "loss"));

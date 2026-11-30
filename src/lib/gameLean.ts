@@ -1,9 +1,11 @@
 /** "Our lean" for one game: the strongest of moneyline, spread, and total by the breakdown engine. Pure. */
-import { factorCheck, whyInjuries, type FactorCtx } from "@/lib/whyCore";
+import { factorCheck, factorCtxFromGame } from "@/lib/whyCore";
 import { analyzeLeg, PENDING_BREAKDOWN, type GameResearch, type LegInput, type LegReport } from "@/lib/breakdown";
+import { buildWhyLean, type WhyLeanView } from "@/lib/whyLean";
+import { legEdge } from "@/lib/pickEdge";
 
 export type GameLean =
-  | { kind: "lean"; leg: LegInput; report: LegReport; points: { text: string; weight: number; pro: boolean }[] }
+  | { kind: "lean"; leg: LegInput; report: LegReport; points: { text: string; weight: number; pro: boolean }[]; why: WhyLeanView }
   | { kind: "none"; reason: string };
 
 export function leanCandidates(g: GameResearch): LegInput[] {
@@ -31,20 +33,24 @@ export function chooseLean(g: GameResearch | null): GameLean {
   const legs = leanCandidates(g);
   if (!legs.length) return { kind: "none", reason: PENDING_BREAKDOWN };
   // Injuries (key = ESPN game leader) and open-to-now line move: a hard flag drops that side.
-  const o = g.odds;
-  const ctx: FactorCtx = {
-    injuries: whyInjuries([...g.home.injuries.map((i) => ({ ...i, team: g.home.abbr })), ...g.away.injuries.map((i) => ({ ...i, team: g.away.abbr }))], g.leaders ?? []),
-    move: o ? { spreadHome: o.spreadHome, spreadHomeOpen: o.spreadHomeOpen, total: o.total, totalOpen: o.totalOpen } : null,
-    splits: null,
-    home: g.home.abbr,
-    away: g.away.abbr,
-  };
+  const ctx = factorCtxFromGame(g);
   const rows = legs
-    .map((leg) => ({ leg, report: analyzeLeg(leg, g), fx: factorCheck(leg, ctx) }))
+    .map((leg) => {
+      const report = analyzeLeg(leg, g);
+      const ev = legEdge(leg, report.odds, ctx, null);
+      return { leg, report, fx: factorCheck(leg, ctx), ev };
+    })
     .filter((r) => !r.fx.skip);
   if (!rows.length) return { kind: "none", reason: "Skipped: injuries or line movement flag every side." };
   const n = (r: LegReport) => r.pros.length + r.cons.length;
-  rows.sort((a, b) => b.report.score - a.report.score || n(b.report) - n(a.report));
+  const publishable = (r: (typeof rows)[number]) => r.ev.ok && r.report.lean === "strong" && r.report.score > 0;
+  // Prefer a publishable after-vig edge when one exists; otherwise the strongest homework lean (score).
+  rows.sort((a, b) => {
+    const pub = Number(publishable(b)) - Number(publishable(a));
+    if (pub) return pub;
+    if (publishable(a) && publishable(b)) return (b.ev.edge ?? -99) - (a.ev.edge ?? -99) || b.report.score - a.report.score || n(b.report) - n(a.report);
+    return b.report.score - a.report.score || (b.ev.edge ?? -99) - (a.ev.edge ?? -99) || n(b.report) - n(a.report);
+  });
   const best = rows[0];
   if (n(best.report) < 2) return { kind: "none", reason: PENDING_BREAKDOWN };
   if (best.report.score <= 0) return { kind: "none", reason: "No side stands out by the numbers." };
@@ -56,5 +62,6 @@ export function chooseLean(g: GameResearch | null): GameLean {
   ]
     .sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight))
     .slice(0, 5);
-  return { kind: "lean", leg: best.leg, report: best.report, points };
+  const why = buildWhyLean(g, { leg: best.leg, report: best.report });
+  return { kind: "lean", leg: best.leg, report: best.report, points, why };
 }

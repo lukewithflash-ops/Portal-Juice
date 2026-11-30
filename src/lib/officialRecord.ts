@@ -92,6 +92,7 @@ function normalizeResult(raw: string | null | undefined): OfficialResult | null 
 }
 
 function rowUnits(result: OfficialResult, odds: number | null): number | null {
+  if (odds == null || !Number.isFinite(odds)) return null;
   return pickProfit(result, odds, 1);
 }
 
@@ -99,7 +100,7 @@ export function officialTally(rows: OfficialRow[]): OfficialTally {
   const w = rows.filter((r) => r.result === "win").length;
   const l = rows.filter((r) => r.result === "loss").length;
   const p = rows.filter((r) => r.result === "push").length;
-  const u = unitsRoi(rows.map((r) => ({ status: r.result, odds: r.odds, stake: 1 })));
+  const u = unitsRoi(rows.filter((r) => r.odds != null && Number.isFinite(r.odds)).map((r) => ({ status: r.result, odds: r.odds, stake: 1 })));
   const decided = w + l;
   return {
     w,

@@ -11,6 +11,8 @@ export const SHEET_LEAGUES = [
   { id: "wnba", label: "WNBA" },
 ] as const;
 
+import type { WhyLeanView } from "@/lib/whyLean";
+
 export type SheetLeagueId = (typeof SHEET_LEAGUES)[number]["id"];
 
 export function sheetLeague(id: string): (typeof SHEET_LEAGUES)[number] | null {
@@ -83,6 +85,7 @@ export type SheetRow = {
   defense: SheetStat[];
   players: SheetPlayer[];
   starters: { home: SheetStarter | null; away: SheetStarter | null } | null;
+  whyLean: WhyLeanView | null;
 };
 
 export type SheetPayload = {

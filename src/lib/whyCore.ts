@@ -3,7 +3,8 @@
  * Injuries = ESPN game summary. Splits = DraftKings Network public betting splits. Trends = ESPN finals with
  * DraftKings closing lines (VIP Data). Similar spots = Portal's own graded picks. Nothing here estimates a number.
  */
-import type { LegInput } from "@/lib/breakdown";
+import type { GameResearch, LegInput } from "@/lib/breakdown";
+import { restStr } from "@/lib/cheatSheetFormat";
 import { sideTeam, type DkSplitEvent, type DkSplitRow, type TeamGame, type TeamSummary } from "@/lib/teamDataCore";
 
 export type InjuryIn = { team: string; name: string; status: string };
@@ -70,8 +71,76 @@ export function moveToward(leg: Pick<LegInput, "kind" | "side" | "pick">, m: Mov
   return null;
 }
 
-export type FactorCtx = { injuries: WhyInjury[]; move: Move | null; splits: DkSplitEvent | null; home: string; away: string };
+export type FormSide = {
+  w: number;
+  l: number;
+  t: number;
+  pf: number;
+  pa: number;
+  homeW: number;
+  homeL: number;
+  awayW: number;
+  awayL: number;
+};
+
+export type PaceSpot = {
+  homePpg: number | null;
+  homePapg: number | null;
+  awayPpg: number | null;
+  awayPapg: number | null;
+};
+
+export type StarterLine = { name: string; era?: number | null; gaa?: number | null; svPct?: number | null };
+
+export type MarketJuices = {
+  homeMl?: number | null;
+  awayMl?: number | null;
+  homeSpreadJuice?: number | null;
+  awaySpreadJuice?: number | null;
+  overJuice?: number | null;
+  underJuice?: number | null;
+};
+
+export type FactorCtx = {
+  injuries: WhyInjury[];
+  move: Move | null;
+  splits: DkSplitEvent | null;
+  home: string;
+  away: string;
+  league?: string;
+  start?: string;
+  rest?: { home: string | null; away: string | null };
+  form?: { home: FormSide | null; away: FormSide | null };
+  pace?: PaceSpot | null;
+  total?: number | null;
+  weather?: string | null;
+  indoor?: boolean | null;
+  pitchers?: { home: StarterLine | null; away: StarterLine | null } | null;
+  goalies?: { home: StarterLine | null; away: StarterLine | null } | null;
+  juices?: MarketJuices | null;
+  projection?: { home: number; away: number } | null;
+};
 export type Factors = { skip: string | null; pros: string[]; cons: string[] };
+
+export function formSideOf(form: { result: string; pf?: number; pa?: number; home?: boolean }[] | null | undefined): FormSide | null {
+  if (!form?.length) return null;
+  const s: FormSide = { w: 0, l: 0, t: 0, pf: 0, pa: 0, homeW: 0, homeL: 0, awayW: 0, awayL: 0 };
+  for (const g of form) {
+    const r = (g.result || "").toUpperCase()[0];
+    if (r === "W") {
+      s.w++;
+      if (g.home === true) s.homeW++;
+      else if (g.home === false) s.awayW++;
+    } else if (r === "L") {
+      s.l++;
+      if (g.home === true) s.homeL++;
+      else if (g.home === false) s.awayL++;
+    } else s.t++;
+    if (g.pf != null) s.pf += g.pf;
+    if (g.pa != null) s.pa += g.pa;
+  }
+  return s;
+}
 
 const n1 = (n: number) => String(Math.round(n * 10) / 10);
 
@@ -205,4 +274,60 @@ export function similarRecord(all: SimPick[], g: { league: string; home: string;
   out.push(row(`${g.lg} totals`, ps.filter((p) => p.kind === "total")));
   out.push(row(`All ${g.lg} Portal picks`, ps));
   return out;
+}
+
+
+function restOf(form: { date?: string }[] | null | undefined, start: string | null | undefined): string | null {
+  const last = form?.find((g) => g.date)?.date ?? null;
+  const s = restStr(last, start);
+  return !s || s === "—" ? null : s;
+}
+
+/** Injuries, line move, rest, form, pace, weather, starters and juices from one researched game. */
+export function factorCtxFromGame(g: GameResearch, splits: DkSplitEvent | null = null): FactorCtx {
+  const inj = [...g.home.injuries.map((i) => ({ ...i, team: g.home.abbr })), ...g.away.injuries.map((i) => ({ ...i, team: g.away.abbr }))];
+  const o = g.odds;
+  return {
+    injuries: whyInjuries(inj, g.leaders ?? []),
+    move: o ? { spreadHome: o.spreadHome, spreadHomeOpen: o.spreadHomeOpen, total: o.total, totalOpen: o.totalOpen } : null,
+    splits,
+    home: g.home.abbr,
+    away: g.away.abbr,
+    league: g.league,
+    start: g.start,
+    rest: { home: restOf(g.home.form, g.start), away: restOf(g.away.form, g.start) },
+    form: { home: formSideOf(g.home.form), away: formSideOf(g.away.form) },
+    pace: {
+      homePpg: g.home.ppg?.value ?? null,
+      homePapg: g.home.papg?.value ?? null,
+      awayPpg: g.away.ppg?.value ?? null,
+      awayPapg: g.away.papg?.value ?? null,
+    },
+    total: o?.total ?? null,
+    weather: g.weather,
+    indoor: g.indoor,
+    pitchers: g.pitchers
+      ? {
+          home: g.pitchers.home ? { name: g.pitchers.home.name, era: g.pitchers.home.era } : null,
+          away: g.pitchers.away ? { name: g.pitchers.away.name, era: g.pitchers.away.era } : null,
+        }
+      : null,
+    goalies: g.goalies
+      ? {
+          home: g.goalies.home ? { name: g.goalies.home.name, gaa: g.goalies.home.gaa, svPct: g.goalies.home.svPct } : null,
+          away: g.goalies.away ? { name: g.goalies.away.name, gaa: g.goalies.away.gaa, svPct: g.goalies.away.svPct } : null,
+        }
+      : null,
+    juices: o
+      ? {
+          homeMl: o.homeMl,
+          awayMl: o.awayMl,
+          homeSpreadJuice: o.homeSpreadJuice,
+          awaySpreadJuice: o.awaySpreadJuice,
+          overJuice: o.overJuice,
+          underJuice: o.underJuice,
+        }
+      : null,
+    projection: g.projection ?? null,
+  };
 }

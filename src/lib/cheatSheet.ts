@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { allTeamStats, lgById } from "@/lib/askData";
 import { edgeCheck, noVig, parseAmerican } from "@/lib/edge";
+import { chooseLean } from "@/lib/gameLean";
 import { getJson, getSlate } from "@/lib/espn";
 import { gameRoute } from "@/lib/gameRoute";
 import { researchGame, resolveLeague } from "@/lib/research";
@@ -245,6 +246,7 @@ function toRow(g: GameResearch, def: DefMap, sport: string, price?: { spreadHome
     defense,
     players: playersOf(g, defense),
     starters: g.pitchers ? { home: starterLine(g.pitchers.home), away: starterLine(g.pitchers.away) } : null,
+    whyLean: (() => { const lean = chooseLean(g); return lean.kind === "lean" ? lean.why : null; })(),
   };
 }
 

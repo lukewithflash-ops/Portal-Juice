@@ -8,7 +8,7 @@ import { gameLegRows } from "@/lib/topPicks";
 import type { GameResearch } from "@/lib/breakdown";
 import { dkSplits } from "@/lib/teamData";
 import { tdLeague, type DkSplitEvent } from "@/lib/teamDataCore";
-import { findSplits, whyInjuries, type FactorCtx } from "@/lib/whyCore";
+import { factorCtxFromGame, findSplits, type FactorCtx } from "@/lib/whyCore";
 import { selectVip, toVip, legKey, VIP_MAX, VIP_MIN_LEAD_MS, vipRecord, type Candidate, type VipPick, type VipRecord } from "@/lib/vipCore";
 
 /**
@@ -25,17 +25,9 @@ const K = {
   lm: (league: string, id: string) => `pj:vip:lm:${league}:${id}`,
 };
 
-/** Injuries (ESPN), open-to-now line move and DK Network splits for one game, as VIP pick factors. */
+/** Injuries, line move, rest, form, pace, weather, starters and DK splits for one game. */
 export function pickCtx(g: GameResearch, events: DkSplitEvent[]): FactorCtx {
-  const inj = [...g.home.injuries.map((i) => ({ ...i, team: g.home.abbr })), ...g.away.injuries.map((i) => ({ ...i, team: g.away.abbr }))];
-  const o = g.odds;
-  return {
-    injuries: whyInjuries(inj, g.leaders ?? []),
-    move: o ? { spreadHome: o.spreadHome, spreadHomeOpen: o.spreadHomeOpen, total: o.total, totalOpen: o.totalOpen } : null,
-    splits: findSplits(events, { homeAbbr: g.home.abbr, awayAbbr: g.away.abbr, homeName: g.home.name, awayName: g.away.name }),
-    home: g.home.abbr,
-    away: g.away.abbr,
-  };
+  return factorCtxFromGame(g, findSplits(events, { homeAbbr: g.home.abbr, awayAbbr: g.away.abbr, homeName: g.home.name, awayName: g.away.name }));
 }
 
 const GAMES_PER_RUN = 10;

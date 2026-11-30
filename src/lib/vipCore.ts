@@ -4,9 +4,9 @@
  * recent record of that exact line. W/L/P only. No money, no units. Not a guarantee.
  */
 import { statLabel, type LegInput, type LegReport } from "@/lib/breakdown";
-import { pregameChance } from "@/lib/chance";
 import { lineOk } from "@/lib/lineSanity";
 import { factorCheck, type FactorCtx } from "@/lib/whyCore";
+import { legEdge } from "@/lib/pickEdge";
 
 export const VIP_NOTE = "Not a guarantee.";
 export const VIP_PRICE = { monthly: "$9.99/month", yearly: "$59.99/year" } as const;
@@ -42,6 +42,10 @@ export type VipPick = {
   chance: number;
   chanceSource: string;
   score: number;
+  /** No-vig market %, model %, and after-vig edge. Set on new picks; older history may omit them. */
+  marketPct?: number | null;
+  modelPct?: number | null;
+  edgePct?: number | null;
   /** Set once, before the game starts. Never edited. */
   createdAt: string;
   result: VipResult | null;
@@ -58,7 +62,7 @@ export type Candidate = {
   ctx?: FactorCtx | null;
 };
 
-export type Verdict = { ok: true; chance: number; source: string; tier: Tier } | { ok: false; why: string };
+export type Verdict = { ok: true; chance: number; source: string; tier: Tier; market: number | null; model: number | null; edge: number | null } | { ok: false; why: string };
 
 /** The bar a leg has to clear. Strict on purpose: zero picks beats a weak pick. */
 export function qualifies(c: Candidate, now = Date.now()): Verdict {
@@ -82,13 +86,14 @@ export function qualifies(c: Candidate, now = Date.now()): Verdict {
     if (c.recent.hits / c.recent.games < 0.6) return { ok: false, why: "line hit under 60% recently" };
   }
   if (r.odds == null || !Number.isFinite(r.odds)) return { ok: false, why: "no DK price" };
-  if (r.odds < -220) return { ok: false, why: "price too short" };
-  const ch = pregameChance(r.odds, c.recent);
-  if (!ch || ch.pct < 55) return { ok: false, why: "hit chance under 55%" };
-  let tier: Tier = ch.pct >= 64 && r.score >= 5 ? "Max" : ch.pct >= 59 && r.score >= 4 ? "High" : "Solid";
+  const ev = legEdge(c.leg, r.odds, c.ctx, c.recent);
+  if (!ev.ok) return { ok: false, why: ev.whyNot ?? "edge under the bar" };
+  const chance = ev.model ?? ev.market;
+  if (chance == null) return { ok: false, why: "no no-vig market" };
+  let tier: Tier = ev.edge != null && ev.edge >= 7 && r.score >= 5 ? "Max" : ev.edge != null && ev.edge >= 5 && r.score >= 4 ? "High" : "Solid";
   // Soft flags (key player questionable, public side) cap the tier; they never raise it.
   if (fx.cons.length && tier === "Max") tier = "High";
-  return { ok: true, chance: ch.pct, source: ch.source, tier };
+  return { ok: true, chance, source: ev.source, tier, market: ev.market, model: ev.model, edge: ev.edge };
 }
 
 const TIER_RANK: Record<Tier, number> = { Max: 3, High: 2, Solid: 1 };
@@ -98,7 +103,7 @@ export function selectVip(cands: Candidate[], room: number, taken: { gameId: str
   const ok = cands
     .map((c) => ({ c, v: qualifies(c, now) }))
     .filter((x): x is { c: Candidate; v: Extract<Verdict, { ok: true }> } => x.v.ok)
-    .sort((a, b) => TIER_RANK[b.v.tier] - TIER_RANK[a.v.tier] || b.v.chance - a.v.chance || b.c.report.score - a.c.report.score);
+    .sort((a, b) => (b.v.edge ?? -99) - (a.v.edge ?? -99) || TIER_RANK[b.v.tier] - TIER_RANK[a.v.tier] || b.v.chance - a.v.chance || b.c.report.score - a.c.report.score);
   const out: { c: Candidate; v: Extract<Verdict, { ok: true }> }[] = [];
   const keys = new Set(taken.map((t) => t.key));
   const perGame = new Map<string, number>();
@@ -150,6 +155,9 @@ export function toVip(c: Candidate, v: Extract<Verdict, { ok: true }>, date: str
     chance: v.chance,
     chanceSource: v.source,
     score: c.report.score,
+    marketPct: v.market,
+    modelPct: v.model,
+    edgePct: v.edge,
     createdAt: now.toISOString(),
     result: null,
     final: null,
