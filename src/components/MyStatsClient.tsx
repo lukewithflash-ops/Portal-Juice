@@ -12,6 +12,7 @@ import { myStats, type Group, type Tally } from "@/lib/myStats";
 import { unitsRoi } from "@/lib/oddsCalc";
 import { getPicks, getServerPicks, subscribe } from "@/lib/pickStore";
 import { SPORT_LABEL, type Sport } from "@/lib/types";
+import TrackerPro from "@/components/TrackerPro";
 
 const rec = (t: Tally) => `${t.w}-${t.l}${t.p ? `-${t.p}` : ""}`;
 const pctColor = (pct: number | null) => (pct == null ? "#a1a1aa" : pct >= 55 ? "var(--gold)" : pct >= 50 ? "var(--plus)" : "var(--minus)");
@@ -137,6 +138,7 @@ export default function MyStatsClient() {
           </div>
         ) : null}
       </section>
+      <TrackerPro picks={picks} />
       <section className="foil-tile p-4 sm:col-span-2" data-testid="parlay-record">
         <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-200/80">Parlay record</h2>
         {pr.all.w + pr.all.l + pr.all.p + pr.all.open === 0 ? (
