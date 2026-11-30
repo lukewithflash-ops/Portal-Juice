@@ -115,7 +115,7 @@ function Side({ s, lead, sets, point }: { s: AllLiveGame["away"]; lead: boolean;
       <span className={"min-w-0 flex-1 truncate text-[13px] font-bold " + (lead ? "text-white" : "text-white/75")}>
         {s.short || s.name}
         {sets ? <span className="ml-1"><NoteTag player={{ name: s.name }} /></span> : null}
-        {s.serving ? <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[color:var(--plus)] align-middle" title="Serving" aria-label="serving" data-testid="serving" /> : null}
+        {s.serving ? <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[color:var(--plus)] align-middle" title="Serving" role="img" aria-label="serving" data-testid="serving" /> : null}
       </span>
       {sets?.length ? (
         <span className="tabular flex gap-1 text-[12px] font-bold text-zinc-300" data-testid="sets">

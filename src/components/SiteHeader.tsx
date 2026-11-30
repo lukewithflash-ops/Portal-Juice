@@ -88,7 +88,7 @@ export default function SiteHeader() {
     <header className="site-chrome">
       <div className="mx-auto max-w-6xl px-3 pt-2.5 sm:px-4">
         <div ref={row} className="flex items-center gap-2 sm:gap-3">
-          <Link href="/lines" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5" aria-label={SITE_NAME + " — Lines"}>
+          <Link href="/lines" className="flex shrink-0 items-center gap-1.5 sm:gap-2.5" title="Lines">
             {team ? (
               <span className={"brand-mask h-7 w-9 shrink-0 sm:h-9 sm:w-11 " + spin} aria-hidden />
             ) : (
@@ -115,7 +115,7 @@ export default function SiteHeader() {
               type="button"
               className="hdr-odds shrink-0 rounded-lg border border-white/10 px-1.5 py-1 text-[11px] font-bold text-zinc-200 sm:px-2"
               aria-pressed={odds === "pct"}
-              aria-label={odds === "pct" ? "Odds: implied chance. Tap for American odds." : "Odds: American. Tap for implied chance."}
+              aria-label={odds === "pct" ? "Implied chance. Tap for American odds." : "American odds. Tap for implied chance."}
               title={IMPLIED_TIP}
               onClick={() => setOdds(odds === "pct" ? "american" : "pct")}
             >

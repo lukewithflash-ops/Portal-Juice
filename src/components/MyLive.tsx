@@ -470,7 +470,7 @@ function Situation({ g, snap, compact }: { g: GameView; snap: LiveSnap; compact:
       <div className="flex items-center gap-1.5">
         <span className="min-w-0 flex-1 truncate">
           {abbr}
-          {serving ? <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[color:var(--plus)] align-middle" aria-label="serving" /> : null}
+          {serving ? <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[color:var(--plus)] align-middle" role="img" aria-label="serving" /> : null}
         </span>
         {sets.map((x, i) => (
           <span key={i} className={"w-4 text-center " + (i === sets.length - 1 ? "text-white" : "text-zinc-400")}>{x}</span>

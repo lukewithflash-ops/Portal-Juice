@@ -7,7 +7,7 @@ const KEY = "pj-welcome-v3";
 const SLIDES = [
   { icon: "🌀", title: "Research every game in seconds", body: "Hit rates for every prop (L5, L10, L20, vs this opponent), line moves with sparklines, and a Why-the-lean on each game. Real ESPN and DraftKings numbers. Nothing made up." },
   { icon: "📈", title: "Track it like a pro", body: "Log picks and sweat them live. See units, ROI, streaks, and whether you beat the closing line. Get a ping when your pick goes live and when it grades." },
-  { icon: "🔞", title: "21+ · info and fun only", body: "Portal Juice never takes a bet or holds money. For adults 21+ (18+ where legal). If betting stops being fun, call or text 1-800-GAMBLER." },
+  { icon: "🔞", title: "21+ · info and fun only", body: "No real-money wagering: Portal Juice never takes a bet or holds money. For adults 21+ (18+ where legal). If betting stops being fun, call or text 1-800-GAMBLER." },
 ];
 
 /** First open only: short onboarding with a portal burst. Portaled to body so no transformed parent traps it. */

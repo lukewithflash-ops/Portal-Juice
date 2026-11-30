@@ -12,7 +12,7 @@ function Who({ e, big }: { e: Entrant; big?: boolean }) {
         <img src={espnImg(e.logo, 20)} alt="" width={20} height={20} className="h-5 w-5 shrink-0 object-contain" />
       ) : null}
       <span className={"truncate font-black " + (big ? "text-lg" : "text-[15px]")}>{e.name}</span>
-      {e.serving ? <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--plus)]" title="Serving" aria-label="serving" data-testid="serving" /> : null}
+      {e.serving ? <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--plus)]" title="Serving" role="img" aria-label="serving" data-testid="serving" /> : null}
       {e.record ? <span className="shrink-0 text-[11px] text-zinc-500 tabular">{e.record}</span> : null}
     </span>
   );
