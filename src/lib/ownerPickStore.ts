@@ -67,3 +67,16 @@ export async function saveOwnerPick(p: OwnerPick): Promise<string | null> {
   await writeDay(p.slot, p.date, merged.picks);
   return null;
 }
+
+/** Every pick in a slot, settled against ESPN finals. */
+export async function ownerAll(slot: OwnerSlot): Promise<OwnerPick[]> {
+  const empty: OwnerPick[] = [];
+  if (!chatEnabled()) return empty;
+  try {
+    const picks = await all(slot);
+    await settle(slot, picks);
+    return picks;
+  } catch {
+    return empty;
+  }
+}

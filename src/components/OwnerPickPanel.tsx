@@ -64,7 +64,7 @@ export function OwnerPickPanel({ slot, view, locked = false }: { slot: "vip" | "
             </ol>
           </div>
         ) : null}
-        <div className="mt-3 rounded-xl bg-white/5 px-3 py-2 text-[12px] font-bold text-[color:var(--flat)]">Record {rec}. Not a guarantee.</div>
+        <div className="mt-3 rounded-xl bg-white/5 px-3 py-2 text-[12px] font-bold text-[color:var(--flat)]">Record {rec}. Not a guarantee. <Link href="/record" className="text-[color:var(--gold)]">Full record</Link></div>
       </div>
     </section>
   );

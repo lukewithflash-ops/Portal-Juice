@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
 import VipClient from "@/components/VipClient";
 import { OwnerPickPanel } from "@/components/OwnerPickPanel";
@@ -22,6 +23,7 @@ export default async function Page() {
         <OwnerPickPanel slot="vip" view={vip} locked={!isVip} />
         <OwnerPickPanel slot="free" view={free} />
       </div>
+      <p className="mb-4 text-right text-[12px]"><Link href="/record" className="font-semibold text-[color:var(--gold)]">Official record →</Link></p>
       <VipClient />
     </>
   );
