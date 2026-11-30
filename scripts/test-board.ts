@@ -54,6 +54,8 @@ import { parseSlipText, safeSlipUrl } from "../src/lib/slip";
 import { choosePortalPick, gradePortalPick, portalRecord } from "../src/lib/portalPick";
 import { rankLeaders, cleanLeg, cleanLeaderHandle } from "../src/lib/leaderRank";
 import { analyzeLeg, breakdownView, checkHref, hitCount, legFromLogged, legsFromParam, median, parlayMath, recentEra, statFromMarket, windMph, type GameResearch, type LegReport, type PlayerResearch, type TeamResearch } from "../src/lib/breakdown";
+import { pickFromLeg } from "../src/lib/legPick";
+import { coercePick, pickReadyForLog } from "../src/lib/pickParse";
 import { logValue, parseGameLog, parseStandings, rankAll } from "../src/lib/researchParse";
 import { pickKind, summarize } from "../src/lib/ledger";
 import { marketFavorites, biggestMoves, hotTrends, mvpHomework } from "../src/lib/best";
@@ -945,6 +947,30 @@ t("check links round-trip; logged picks map to legs", () => {
   assert.equal(legFromLogged({ ...base, subject: "NY", market: "Moneyline" })?.kind, "moneyline");
   assert.equal(legFromLogged({ ...base, subject: "BOS @ NY", market: "Total", selection: "Under", line: 221.5 })?.pick, "under");
   assert.equal(legFromLogged({ subject: "x", line: 1, odds: -110 })?.gameId, "", "no game: still a manual leg");
+});
+
+t("anytime TD and other props stay in the Log even with a blank price", () => {
+  const p = pickFromLeg(
+    { league: "nfl", gameId: "401873084", kind: "prop", athleteName: "Aaron Jones Sr.", market: "anytime touchdown", stat: "anytimeTd", line: 0.5, pick: "over" },
+    { home: "MIN", away: "ATL" }
+  );
+  assert.equal(p.subject, "Aaron Jones Sr.");
+  assert.match(p.market ?? "", /anytime|touchdown|td/i);
+  assert.equal(p.gameId, "401873084");
+  assert.equal(p.league, "nfl");
+  assert.equal(p.selection, "Over");
+  assert.equal(p.line, 0.5);
+  assert.ok(pickReadyForLog(p));
+  const recovered = coercePick({ ...p, odds: null, stake: undefined, status: "weird" });
+  assert.ok(recovered);
+  assert.equal(recovered!.odds, 0);
+  assert.equal(recovered!.stake, 0);
+  assert.equal(recovered!.status, "open");
+  assert.ok(pickReadyForLog(recovered!));
+  assert.equal(coercePick({ id: "x", subject: "Aaron Jones Sr.", line: 0.5 }), null, "missing sport is rejected");
+  const src = readFileSync("src/components/CheckClient.tsx", "utf8");
+  assert.match(src, /Add to Log & Live/);
+  assert.match(src, /savePicksToLog/);
 });
 
 t("research parsers: ranks, standings, game log values", () => {

@@ -88,8 +88,12 @@ export function gradeOwnerPick(p: Pick<OwnerPick, "market" | "side" | "line" | "
 export type OwnerRecord = { w: number; l: number; p: number; rate: number | null; streak: string | null };
 
 /** Picks in any order; streak counts from the most recent graded W/L (pushes skipped). */
-export function ownerRecord(picks: Pick<OwnerPick, "date" | "result">[]): OwnerRecord {
-  const g = picks.filter((x) => x.result).sort((a, b) => b.date.localeCompare(a.date));
+export function ownerRecord(picks: (Pick<OwnerPick, "date" | "result"> & { postedAt?: string })[]): OwnerRecord {
+  const g = picks.filter((x) => x.result).sort((a, b) => {
+    const d = b.date.localeCompare(a.date);
+    if (d) return d;
+    return String(b.postedAt ?? "").localeCompare(String(a.postedAt ?? ""));
+  });
   const w = g.filter((x) => x.result === "hit").length, l = g.filter((x) => x.result === "miss").length, p = g.length - w - l;
   const wl = g.filter((x) => x.result !== "push");
   let n = 0;
@@ -101,4 +105,42 @@ export function ownerPickText(p: Pick<OwnerPick, "market" | "side" | "line">): s
   if (p.market === "ml") return `${p.side} ML`;
   const l = p.line ?? 0;
   return p.market === "total" ? `${p.side} ${l}` : `${p.side} ${l > 0 ? "+" : ""}${l}`;
+}
+
+
+/** Stable identity so a second post of the same side replaces that pick, not the whole day. */
+export function ownerPickKey(p: Pick<OwnerPick, "gameId" | "market" | "side">): string {
+  return `${p.gameId}:${p.market}:${p.side}`;
+}
+
+/** Read a day's Redis value: a single pick (legacy) or an array of picks. */
+export function parseOwnerDay(raw: string | null | undefined): OwnerPick[] {
+  if (!raw) return [];
+  try {
+    const v = JSON.parse(raw) as unknown;
+    if (Array.isArray(v)) return v.filter(isOwnerPickShape);
+    if (isOwnerPickShape(v)) return [v];
+  } catch {
+    /* skip */
+  }
+  return [];
+}
+
+function isOwnerPickShape(v: unknown): v is OwnerPick {
+  if (!v || typeof v !== "object") return false;
+  const p = v as Partial<OwnerPick>;
+  return typeof p.gameId === "string" && typeof p.date === "string" && typeof p.market === "string" && typeof p.side === "string";
+}
+
+export function mergeOwnerDay(existing: OwnerPick[], next: OwnerPick): { picks: OwnerPick[]; replaced: boolean; locked: boolean } {
+  const key = ownerPickKey(next);
+  const i = existing.findIndex((p) => ownerPickKey(p) === key);
+  if (i >= 0) {
+    const cur = existing[i];
+    if (Date.parse(cur.start) <= Date.now()) return { picks: existing, replaced: false, locked: true };
+    const picks = existing.slice();
+    picks[i] = next;
+    return { picks, replaced: true, locked: false };
+  }
+  return { picks: [...existing, next], replaced: false, locked: false };
 }

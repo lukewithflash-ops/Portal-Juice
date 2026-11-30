@@ -25,6 +25,8 @@ import Mark from "@/components/Mark";
 import { StatTipLine } from "@/components/StatsExtras";
 import SlipImport from "@/components/SlipImport";
 import AskChat from "@/components/AskChat";
+import { pickFromLeg } from "@/lib/legPick";
+import { saveMessageClass, savePicksToLog } from "@/lib/savePicks";
 
 type GameOpt = {
   id: string;
@@ -97,6 +99,8 @@ export default function CheckClient() {
   const [error, setError] = useState<string | null>(null);
   const autoRan = useRef(false);
   const [importOpen, setImportOpen] = useState(() => params.get("import") === "1");
+  const [saving, setSaving] = useState(false);
+  const [saveNote, setSaveNote] = useState<{ text: string; kind: "ok" | "warn" | "err" } | null>(null);
 
   useEffect(() => {
     fetch("/api/check/games")
@@ -261,6 +265,21 @@ export default function CheckClient() {
     const g = gameOf(l);
     return g ? { home: g.home.abbr, away: g.away.abbr } : undefined;
   };
+
+  async function saveToLog() {
+    if (!legs.length || saving) return;
+    setSaving(true);
+    setSaveNote(null);
+    try {
+      const picks = legs.map((l) => pickFromLeg(l, teamsOf(l) ?? { home: "", away: "" }));
+      const r = await savePicksToLog(picks);
+      setSaveNote({ text: r.message, kind: saveMessageClass(r) });
+    } catch {
+      setSaveNote({ text: "Couldn't save. Retry.", kind: "err" });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -457,14 +476,40 @@ export default function CheckClient() {
               );
             })}
           </ul>
-          <button
-            type="button"
-            onClick={() => analyze(legs)}
-            disabled={busy}
-            className="w-full rounded-xl bg-[color:var(--plus)] px-4 py-3 text-sm font-black text-black disabled:opacity-60"
-          >
-            {busy ? "Pulling the numbers…" : legs.length > 1 ? "Break down the parlay" : "Break it down"}
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => analyze(legs)}
+              disabled={busy}
+              className="rounded-xl bg-[color:var(--plus)] px-4 py-3 text-sm font-black text-black disabled:opacity-60"
+            >
+              {busy ? "Pulling the numbers…" : legs.length > 1 ? "Break down the parlay" : "Break it down"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void saveToLog()}
+              disabled={saving}
+              className="rounded-xl border border-[color:var(--gold)]/70 bg-[color:var(--gold)]/15 px-4 py-3 text-sm font-black text-[color:var(--flat)] disabled:opacity-60"
+              data-testid="check-save-log"
+            >
+              {saving ? "Saving…" : "Add to Log & Live"}
+            </button>
+          </div>
+          {saveNote ? (
+            <p className={"text-sm " + (saveNote.kind === "err" ? "text-[color:var(--minus)]" : saveNote.kind === "ok" ? "text-[color:var(--plus)]" : "text-amber-200")} role="status">
+              {saveNote.text}
+              {saveNote.kind === "err" ? (
+                <>
+                  {" "}
+                  <button type="button" className="font-black underline" onClick={() => void saveToLog()}>
+                    Retry
+                  </button>
+                </>
+              ) : null}
+            </p>
+          ) : (
+            <p className="text-[11px] text-zinc-500">Break it down checks the numbers. Add to Log &amp; Live saves every leg so it shows on Live and in your Log.</p>
+          )}
         </section>
       ) : null}
 

@@ -9,7 +9,7 @@ import { PERIOD_LABEL, withPeriod, type PeriodCode } from "@/lib/periodStats";
 import { STAT_CHOICES, type GameRef, type ImportLeg, type SlipKind, type SlipRow } from "@/lib/slipImport";
 import { CANON_LABELS, shortStat } from "@/lib/statAlias";
 import { pickFromLeg } from "@/lib/legPick";
-import { addPick } from "@/lib/pickStore";
+import { savePicksToLog } from "@/lib/savePicks";
 
 const SPORTS: { id: string; label: string; group: string; league: string | null }[] = [
   { id: "any", label: "Any sport", group: "basketball", league: null },
@@ -87,8 +87,8 @@ export default function QuickPick({ onDone }: { onDone?: () => void }) {
     if (!(await dnbHeadsUp([{ subject: found.row.subject, market: found.row.market, selection: found.row.selection ?? null }]))) return;
     const leg = found.row.kind === "prop" ? { ...found.leg, market: found.row.market } : found.leg;
     const p = pickFromLeg(leg, { home: found.game.home, away: found.game.away }, { book: "Log", date: localDay(found.game.start) });
-    addPick({ ...p, status: found.result ?? "open" });
-    setMsg(`Logged: ${p.subject} · ${p.market}${found.result ? ` · graded ${found.result}` : ""}`);
+    const r = await savePicksToLog([{ ...p, status: found.result ?? "open" }]);
+    setMsg(r.error ? r.message : `Logged: ${p.subject} · ${p.market}${found.result ? ` · graded ${found.result}` : ""}${r.synced ? "" : " (this device only — retry if you are signed in.)"}`);
     setFound(null);
     setWho("");
     setLine("");

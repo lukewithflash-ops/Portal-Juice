@@ -1,9 +1,10 @@
 "use client";
 
-import { SPORT_ORDER, type Pick, type PickStatus } from "./types";
+import { type Pick, type PickStatus } from "./types";
 import { haptic } from "./native";
 import { propMarketOf } from "./slipImport";
 import { copyDupes } from "./copyGuard";
+import { coercePick } from "./pickParse";
 
 /** Device-only log. Nothing leaves the browser. */
 export const STORAGE_KEY = "portal-juice:log:v1";
@@ -27,17 +28,10 @@ function parse(raw: string | null): Pick[] {
   try {
     const v = JSON.parse(raw);
     if (!Array.isArray(v)) return EMPTY;
-    return v.map(reResolve).filter(
-      (p): p is Pick =>
-        p &&
-        typeof p.id === "string" &&
-        SPORT_ORDER.includes(p.sport) &&
-        typeof p.subject === "string" &&
-        Number.isFinite(p.line) &&
-        Number.isFinite(p.odds) &&
-        Number.isFinite(p.stake) &&
-        STATUSES.includes(p.status)
-    );
+    return v.map((row) => {
+      const p = coercePick(row);
+      return p ? reResolve(p) : null;
+    }).filter((p): p is Pick => !!p);
   } catch {
     return EMPTY;
   }
@@ -71,9 +65,21 @@ function write(next: Pick[]) {
   listeners.forEach((l) => l());
 }
 
+/** Save one or more picks to the device Log (Live reads the same list). */
+export function addPicks(ps: Pick[]): { saved: Pick[]; failed: number } {
+  const saved: Pick[] = [];
+  for (const p of ps) {
+    const c = coercePick(p);
+    if (c) saved.push(reResolve(c));
+  }
+  if (saved.length) {
+    write([...saved, ...getPicks()]);
+    haptic("success");
+  }
+  return { saved, failed: ps.length - saved.length };
+}
 export function addPick(p: Pick) {
-  write([p, ...getPicks()]);
-  haptic("success");
+  addPicks([p]);
 }
 export function setStatus(id: string, status: PickStatus) {
   write(getPicks().map((p) => (p.id === id ? { ...p, status } : p)));

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { checkHref, type LegInput } from "@/lib/breakdown";
 import { pickFromLeg, sportOf } from "@/lib/legPick";
-import { addPick } from "@/lib/pickStore";
+import { saveMessageClass, savePicksToLog } from "@/lib/savePicks";
 import { StatTipLine } from "@/components/StatsExtras";
 import { STAT_CHOICES, sportGroupOf, type GameRef, type ImportLeg, type SlipKind, type SlipRow } from "@/lib/slipImport";
 import { trackableMarket, FANTASY_NOTE } from "@/lib/tracker";
@@ -103,9 +103,12 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
   const [link, setLink] = useState("");
   const [pasted, setPasted] = useState("");
   const [tracked, setTracked] = useState(false);
+  const [trackNote, setTrackNote] = useState<{ text: string; kind: "ok" | "warn" | "err" } | null>(null);
+  const [tracking, setTracking] = useState(false);
 
   function load(r: { legs?: ImportLeg[]; stake?: number | null; book?: string | null; error?: string }, how: string) {
     setTracked(false);
+    setTrackNote(null);
     if (r.error) return setError(r.error);
     const legs = r.legs ?? [];
     if (!legs.length) {
@@ -323,24 +326,21 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
   }
 
   async function track() {
-    if (!kept.length) return;
+    if (!kept.length || tracking) return;
     if (!(await dnbHeadsUp(kept.map((x) => ({ subject: x.row.subject, market: x.row.market, selection: x.row.selection ?? null }))))) return;
     const slipId = crypto.randomUUID();
     const amount = Number(stake);
-    kept.forEach((x0, i) => {
+    const picks = kept.map((x0, i) => {
       // Pick'em slips have no whole-number pushes: a whole-number over saves as at least (N+) unless you picked plain Over.
       const pe = x0.row.kind === "prop" && x0.row.selection === "Over" && x0.row.plus === undefined && x0.row.line != null && x0.row.line > 0 && Number.isInteger(x0.row.line) && isPickem(book);
       const x = pe ? { ...x0, result: x0.result === "push" ? null : x0.result, row: { ...x0.row, plus: true, line: x0.row.line! - 0.5 }, leg: x0.leg ? { ...x0.leg, line: x0.row.line! - 0.5 } : x0.leg } : x0;
-      const plus = x.row.plus ? { plus: true } : x.row.plus === false ? { plus: false } : {};
+      const plus = x.row.plus ? { plus: true as const } : x.row.plus === false ? { plus: false as const } : {};
       const extra = { slipId, book: book || "Slip", stake: i === 0 && amount > 0 ? amount : 0, odds: x.row.odds };
       if (x.leg && x.game && !x.dirty) {
-        // Tied to a game: the Log can follow it live when the stat is trackable. Finished games land graded.
         const p = pickFromLeg(x.row.kind === "prop" ? { ...x.leg, market: x.row.market } : x.leg, { home: x.game.home, away: x.game.away }, { ...extra, date: localDay(x.game.start) });
-        addPick({ ...p, ...plus, ...(x.row.kind === "prop" && x.row.marketRaw ? { marketRaw: x.row.marketRaw } : {}), status: x.result ?? "open", link: link.trim() || undefined });
-        return;
+        return { ...p, ...plus, ...(x.row.kind === "prop" && x.row.marketRaw ? { marketRaw: x.row.marketRaw } : {}), status: x.result ?? "open" as const, link: link.trim() || undefined };
       }
-      // Not tied to a game: saved as read, so you can fix it in the Log.
-      addPick({
+      return {
         id: crypto.randomUUID(),
         slipId,
         sport: sportOf(x.game?.league ?? x.row.league ?? (x.row.sport === "tennis" ? "atp" : x.row.sport === "mma" ? "ufc" : "")),
@@ -350,16 +350,26 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
         stake: extra.stake,
         book: extra.book,
         date: new Date().toISOString().slice(0, 10),
-        status: "open",
+        status: "open" as const,
         createdAt: new Date().toISOString(),
         market: x.row.kind === "prop" ? x.row.market : `${KIND_LABEL[x.row.kind]}${x.row.opponent ? ` vs ${x.row.opponent.replace(/^(vs\.?|@)\s*/i, "")}` : ""}`,
         selection: x.row.selection,
         ...(x.row.kind === "prop" && x.row.marketRaw ? { marketRaw: x.row.marketRaw } : {}),
         ...plus,
         link: link.trim() || undefined,
-      });
+      };
     });
-    setTracked(true);
+    setTracking(true);
+    setTrackNote(null);
+    try {
+      const r = await savePicksToLog(picks);
+      setTrackNote({ text: r.message, kind: saveMessageClass(r) });
+      if (r.saved || r.skipped) setTracked(true);
+    } catch {
+      setTrackNote({ text: "Couldn't save. Retry.", kind: "err" });
+    } finally {
+      setTracking(false);
+    }
   }
 
   return (
@@ -571,12 +581,20 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
             <button type="button" disabled={!ready.length} onClick={breakDown} className="rounded-xl bg-[color:var(--gold)] py-2.5 text-sm font-black text-black disabled:opacity-40">
               Break it down{ready.length ? ` (${Math.min(6, ready.length)})` : ""}
             </button>
-            <button type="button" disabled={!kept.length || tracked} onClick={track} className="rounded-xl bg-[color:var(--plus)] py-2.5 text-sm font-black text-black disabled:opacity-40">
-              {tracked ? "Tracked ✓" : "Track it"}
+            <button type="button" disabled={!kept.length || tracking} onClick={() => void track()} className="rounded-xl bg-[color:var(--plus)] py-2.5 text-sm font-black text-black disabled:opacity-40">
+              {tracking ? "Saving…" : tracked && trackNote?.kind !== "err" ? "Tracked ✓" : "Track it"}
             </button>
           </div>
-          <p className="text-[11px] text-zinc-500">Break it down works without saving. Track it is optional: it saves the slip to your Log.</p>
-          {tracked ? (
+          <p className="text-[11px] text-zinc-500">Break it down checks the numbers. Track it saves the slip to your Log and Live.</p>
+          {trackNote ? (
+            <p className={"text-xs " + (trackNote.kind === "err" ? "text-[color:var(--minus)]" : trackNote.kind === "ok" ? "text-[color:var(--plus)]" : "text-amber-200")} role="status">
+              {trackNote.text}{" "}
+              {tracked && trackNote.kind !== "err" ? <Link href="/lines/portfolio" className="underline">Open Log</Link> : null}
+              {trackNote.kind === "err" ? (
+                <button type="button" className="font-black underline" onClick={() => void track()}>Retry</button>
+              ) : null}
+            </p>
+          ) : tracked ? (
             <p className="text-xs text-zinc-300">
               Saved to your <Link href="/lines/portfolio" className="underline">Log</Link>.
             </p>

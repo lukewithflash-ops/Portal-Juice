@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { buildOwnerPick, gradeOwnerPick, ownerRecord, ownerPickText } from "../src/lib/ownerPick";
+import { buildOwnerPick, gradeOwnerPick, mergeOwnerDay, ownerPickKey, ownerRecord, ownerPickText, parseOwnerDay } from "../src/lib/ownerPick";
 const g = { id: "1", league: "nba", leagueLabel: "NBA", start: "2099-01-01T00:00:00Z", state: "pre", away: { abbr: "BOS" }, home: { abbr: "NYK" },
   price: { provider: "DraftKings", total: 220.5, overJuice: "-110", underJuice: "-110", homeSpread: "-3.5", awaySpread: "+3.5", homeSpreadJuice: "-108", awaySpreadJuice: "-112", homeMl: "-160", awayMl: "+135", spreadHome: -3.5, totalOpen: null, spreadHomeOpen: null, spreadDetail: null } } as never;
 const s = buildOwnerPick(g, "free", "spread", "BOS", " ok ", "20261026");
@@ -14,6 +14,21 @@ assert.deepEqual(r, { w: 2, l: 1, p: 1, rate: 66.7, streak: "W2" });
 const past = { ...(g as object), start: new Date(Date.now() - 60000).toISOString() } as never;
 assert.equal(buildOwnerPick(past, "free", "ml", "NYK", "", "d"), "That game has started.");
 assert.equal(buildOwnerPick(g, "free", "ml", "NYK", "", "d", new Date("2099-01-01T00:00:00Z")), "That game has started.");
+const legacy = JSON.stringify(s);
+assert.equal(parseOwnerDay(legacy).length, 1);
+assert.equal(parseOwnerDay(JSON.stringify([s, t])).length, 2);
+assert.deepEqual(parseOwnerDay(null), []);
+assert.equal(ownerPickKey(s), "1:spread:BOS");
+const day = mergeOwnerDay([s], { ...s, note: "updated" });
+assert.equal(day.replaced, true); assert.equal(day.picks[0].note, "updated"); assert.equal(day.picks.length, 1);
+const added = mergeOwnerDay([s], t);
+assert.equal(added.picks.length, 2); assert.equal(added.replaced, false);
+const sameDay = ownerRecord([
+  { date: "2026-11-29", postedAt: "2026-11-29T18:00:00Z", result: "hit" },
+  { date: "2026-11-29", postedAt: "2026-11-29T17:00:00Z", result: "miss" },
+]);
+assert.equal(sameDay.streak, "W1");
+assert.deepEqual(sameDay, { w: 1, l: 1, p: 0, rate: 50, streak: "W1" });
 import { agentAuthorized } from "../src/lib/ownerAgent";
 const sec = "x".repeat(40);
 assert.equal(agentAuthorized(sec, sec), true); assert.equal(agentAuthorized("y".repeat(40), sec), false);

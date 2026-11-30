@@ -1,14 +1,37 @@
 import Link from "next/link";
 import { gameRoute } from "@/lib/gameRoute";
-import { DAILY_PICK_NAME, ownerPickText } from "@/lib/ownerPick";
+import { DAILY_PICK_NAME, ownerPickText, type OwnerPick } from "@/lib/ownerPick";
 import type { OwnerSlotView } from "@/lib/ownerPickStore";
 import { ptDayTime } from "@/lib/time";
 
+function ResultChip({ result }: { result: NonNullable<OwnerPick["result"]> }) {
+  const label = result === "hit" ? "W" : result === "miss" ? "L" : "P";
+  const cls = result === "hit" ? "bg-[color:var(--gold)] text-black" : result === "miss" ? "bg-[color:var(--minus)] text-white" : "bg-white/15 text-white";
+  return <span className={"inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[10px] font-black uppercase " + cls}>{label}</span>;
+}
+
+function PickRow({ pick }: { pick: OwnerPick }) {
+  return (
+    <Link href={gameRoute(pick.league, pick.gameId)} className="mt-2 block">
+      <div className="text-[13px] text-zinc-400">{pick.label} · {pick.start ? ptDayTime(pick.start) : ""}</div>
+      <div className="flex items-baseline gap-3">
+        <span className="big-num text-3xl font-black text-[color:var(--flat)] sm:text-4xl">{ownerPickText(pick)}</span>
+        {pick.odds ? <span className="tabular text-lg font-bold text-zinc-300">{pick.odds}</span> : null}
+        {pick.result ? <ResultChip result={pick.result} /> : null}
+      </div>
+      <div className="text-[11px] text-zinc-500">DraftKings · at post</div>
+      {pick.note ? <p className="mt-1 text-[13px] leading-snug text-zinc-300">“{pick.note}”</p> : null}
+      {pick.final ? <p className="mt-1 text-[12px] text-zinc-400">Final {pick.final}</p> : null}
+    </Link>
+  );
+}
+
 export function OwnerPickPanel({ slot, view, locked = false }: { slot: "vip" | "free"; view: OwnerSlotView; locked?: boolean }) {
-  const { pick, record } = view;
-  const rec = record.w + record.l + record.p
-    ? `${record.w}-${record.l}-${record.p}${record.rate !== null ? ` · ${record.rate}%` : ""}${record.streak ? ` · ${record.streak}` : ""}`
+  const picks = view.picks.length ? view.picks : view.pick ? [view.pick] : [];
+  const rec = view.record.w + view.record.l + view.record.p
+    ? `${view.record.w}-${view.record.l}-${view.record.p}${view.record.rate !== null ? ` · ${view.record.rate}%` : ""}${view.record.streak ? ` · ${view.record.streak}` : ""}`
     : "No graded picks yet";
+  const recent = view.history.filter((p) => p.result);
   return (
     <section aria-label={`${DAILY_PICK_NAME} ${slot}`} data-testid={`ownerpick-${slot}`} className="gold-edge rounded-2xl">
       <div className="foil-tile p-4">
@@ -17,22 +40,30 @@ export function OwnerPickPanel({ slot, view, locked = false }: { slot: "vip" | "
           <span className="rounded-full border border-[color:var(--gold)]/60 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[color:var(--gold)]">✓ Signed · Owner</span>
         </div>
         {locked ? (
-          <p className="mt-2 text-sm text-zinc-300">{pick ? "Today's VIP pick is posted." : `${DAILY_PICK_NAME} drops soon.`} <Link href="/vip" className="font-bold text-[color:var(--gold)]">VIP only</Link></p>
-        ) : pick ? (
-          <Link href={gameRoute(pick.league, pick.gameId)} className="mt-2 block">
-            <div className="text-[13px] text-zinc-400">{pick.label} · {pick.start ? ptDayTime(pick.start) : ""}</div>
-            <div className="flex items-baseline gap-3">
-              <span className="big-num text-4xl font-black text-[color:var(--flat)]">{ownerPickText(pick)}</span>
-              {pick.odds ? <span className="tabular text-lg font-bold text-zinc-300">{pick.odds}</span> : null}
-              {pick.result ? <span className={"rounded-full px-2 py-0.5 text-[10px] font-black uppercase " + (pick.result === "hit" ? "bg-[color:var(--gold)] text-black" : pick.result === "miss" ? "bg-[color:var(--minus)] text-white" : "bg-white/15 text-white")}>{pick.result === "hit" ? "W" : pick.result === "miss" ? "L" : "P"}</span> : null}
-            </div>
-            <div className="text-[11px] text-zinc-500">DraftKings · at post</div>
-            {pick.note ? <p className="mt-2 text-[13px] leading-snug text-zinc-300">“{pick.note}”</p> : null}
-            {pick.final ? <p className="mt-1 text-[12px] text-zinc-400">Final {pick.final}</p> : null}
-          </Link>
+          <p className="mt-2 text-sm text-zinc-300">{picks.length ? `Today's VIP ${picks.length === 1 ? "pick is" : "picks are"} posted.` : `${DAILY_PICK_NAME} drops soon.`} <Link href="/vip" className="font-bold text-[color:var(--gold)]">VIP only</Link></p>
+        ) : picks.length ? (
+          <div className="divide-y divide-white/10">
+            {picks.map((p) => (
+              <PickRow key={`${p.gameId}:${p.market}:${p.side}:${p.postedAt}`} pick={p} />
+            ))}
+          </div>
         ) : (
           <p className="mt-2 text-sm text-zinc-400">{DAILY_PICK_NAME} drops soon.</p>
         )}
+        {recent.length ? (
+          <div className="mt-3" data-testid={`ownerpick-recent-${slot}`}>
+            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Recent results</div>
+            <ol className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Recent results">
+              {recent.slice(0, 16).map((p, i) => (
+                <li key={`${p.date}:${p.gameId}:${p.market}:${p.side}:${i}`}>
+                  <Link href={gameRoute(p.league, p.gameId)} title={`${p.date} · ${p.label} · ${ownerPickText(p)}${p.final ? ` · ${p.final}` : ""}`} className="block">
+                    <ResultChip result={p.result!} />
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
         <div className="mt-3 rounded-xl bg-white/5 px-3 py-2 text-[12px] font-bold text-[color:var(--flat)]">Record {rec}. Not a guarantee.</div>
       </div>
     </section>

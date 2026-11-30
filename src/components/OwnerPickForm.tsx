@@ -5,7 +5,7 @@ import { DAILY_PICK_NAME, ownerPickText, type OwnerMarket, type OwnerPick, type 
 
 const btn = (on: boolean) => "rounded-xl px-3 py-2 text-[12px] font-bold " + (on ? "bg-[color:var(--gold)] text-black" : "bg-white/5 text-zinc-300");
 
-export default function OwnerPickForm({ games, posted }: { games: Game[]; posted: Record<OwnerSlot, OwnerPick | null> }) {
+export default function OwnerPickForm({ games, posted }: { games: Game[]; posted: Record<OwnerSlot, OwnerPick[]> }) {
   const [slot, setSlot] = useState<OwnerSlot>("free");
   const [gid, setGid] = useState(games[0] ? `${games[0].league}:${games[0].id}` : "");
   const [market, setMarket] = useState<OwnerMarket>("spread");
@@ -30,7 +30,14 @@ export default function OwnerPickForm({ games, posted }: { games: Game[]; posted
   return (
     <div className="space-y-4" data-testid="ownerpick-form">
       <div className="foil-tile rounded-2xl p-3 text-[12px] text-zinc-300">
-        {(["vip", "free"] as const).map((s) => <div key={s}>{s === "vip" ? "VIP" : "Free"} today: {posted[s] ? `${posted[s]!.label} · ${ownerPickText(posted[s]!)} ${posted[s]!.odds ?? ""}` : "not posted"}</div>)}
+        {(["vip", "free"] as const).map((s) => (
+          <div key={s}>
+            {s === "vip" ? "VIP" : "Free"} today:{" "}
+            {posted[s]?.length
+              ? posted[s].map((p) => `${p.label} · ${ownerPickText(p)} ${p.odds ?? ""}`).join(" · ")
+              : "not posted"}
+          </div>
+        ))}
       </div>
       <div className="flex gap-2">{(["free", "vip"] as const).map((s) => <button key={s} className={btn(slot === s)} onClick={() => setSlot(s)}>{s === "vip" ? "VIP slot" : "Free slot"}</button>)}</div>
       {games.length ? (
@@ -44,7 +51,7 @@ export default function OwnerPickForm({ games, posted }: { games: Game[]; posted
       {slot === "vip" ? <label className="flex items-center gap-2 text-[12px] text-zinc-400"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} /> Quiet alert to VIPs who turned on VIP drop alerts</label> : null}
       <button onClick={post} className="w-full rounded-xl bg-[color:var(--gold)] py-3 text-sm font-black text-black">Post</button>
       {msg ? <p className="text-[12px] text-zinc-300">{msg}</p> : null}
-      <p className="text-[11px] text-zinc-500">You can replace today&apos;s pick until its game starts. Graded on the ESPN final.</p>
+      <p className="text-[11px] text-zinc-500">You can add several picks a day. Posting the same side again replaces it until that game starts. Each one is graded on the ESPN final, and wins stay on the board.</p>
     </div>
   );
 }

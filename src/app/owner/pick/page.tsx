@@ -20,7 +20,7 @@ export default async function OwnerPickPage() {
   return (
     <>
       <PageHeader title={`Post ${DAILY_PICK_NAME}`} sub="Owner only. Real DraftKings numbers from today's slate." />
-      <OwnerPickForm games={games} posted={{ vip: vip.pick, free: free.pick }} />
+      <OwnerPickForm games={games} posted={{ vip: vip.picks, free: free.picks }} />
     </>
   );
 }
