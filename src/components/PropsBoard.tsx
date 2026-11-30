@@ -1,5 +1,6 @@
 "use client";
 
+import PlayerName from "@/components/PlayerName";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import Mark from "@/components/Mark";
@@ -69,17 +70,20 @@ export default function PropsBoard({ groups }: { groups: PropsGroup[] }) {
         <Mark team={p.team} headshotUrl={p.headshot} label={p.name} size={32} league={g.game.league} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-bold text-[color:var(--flat)]">
-            {k && chosen != null && p.athleteId && open ? (
-              <button type="button" className="press text-left hover:text-white" onClick={() => setSheet({ league: g.game.league, athleteId: p.athleteId!, stat: k, statLabel: statLabel(g.game.league, k), line: chosen, gameId: g.game.id, name: p.name, team: p.team })} data-testid="prop-open-hitrates">
-                {p.name}
-              </button>
-            ) : p.name}{" "}
+            <PlayerName league={g.game.league} id={p.athleteId ?? null} name={p.name} team={p.team} gameId={g.game.id} className="hover:text-white" />{" "}
             <NoteTag player={{ name: p.name, id: p.athleteId ?? null }} />
           </div>
           <div className="truncate text-[11px] text-zinc-500">
             {p.market}
             {flat ? ` · ${g.game.away.abbr} @ ${g.game.home.abbr}` : ""}
-            {k && chosen != null && p.athleteId && open ? <span className="text-purple-200/70"> · tap for hit rates</span> : null}
+            {k && chosen != null && p.athleteId && open ? (
+              <>
+                {" · "}
+                <button type="button" className="press font-bold text-purple-200 underline decoration-dotted underline-offset-2" onClick={() => setSheet({ league: g.game.league, athleteId: p.athleteId!, stat: k, statLabel: statLabel(g.game.league, k), line: chosen, gameId: g.game.id, name: p.name, team: p.team })} data-testid="prop-open-hitrates">
+                  📊 hit rates
+                </button>
+              </>
+            ) : null}
           </div>
         </div>
         {k && chosen != null && p.athleteId ? (

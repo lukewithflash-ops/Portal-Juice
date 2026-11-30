@@ -1,3 +1,5 @@
+import PlayerName from "@/components/PlayerName";
+import { idFromHeadshot } from "@/lib/paperworkOpen";
 import { gameRoute } from "@/lib/gameRoute";
 import Link from "next/link";
 import { OddsText } from "@/components/Prefs";
@@ -51,7 +53,7 @@ function PropGroups({ props, provider, total, league, gameId }: { props: Hydrate
       <p className="text-[11px] text-zinc-500">
         {provider ? `${provider}. ` : ""}
         Showing {props.length}
-        {total > props.length ? ` of ${total}` : ""} main lines ESPN returned. Tap a player for hit rates.
+        {total > props.length ? ` of ${total}` : ""} main lines ESPN returned. Tap a name for the player file, a row for hit rates.
       </p>
       {rows.length ? <GamePropsHit league={league} gameId={gameId} initial={rows} initialProvider={provider} /> : null}
       {plain.length ? (
@@ -60,7 +62,7 @@ function PropGroups({ props, provider, total, league, gameId }: { props: Hydrate
             <li key={`${p.athleteId}-${p.market}`} className="flex items-center gap-2 text-sm">
               <Mark team={p.team} headshotUrl={p.headshot} label={p.name} size={32} />
               <span className="min-w-0 flex-1 truncate text-[color:var(--flat)]">
-                {p.name}
+                <PlayerName league={league} id={/^\d+$/.test(p.athleteId) ? p.athleteId : null} name={p.name} team={p.team} gameId={gameId} />
                 <span className="text-zinc-500"> · {p.market}</span>
               </span>
               <span className="tabular text-right font-black text-[color:var(--flat)]">{p.line}</span>
@@ -191,7 +193,7 @@ export default function GameDetailView({ bundle }: { bundle: DetailBundle }) {
               <li key={`${l.team}-${l.category}-${l.name}`} className="flex items-center gap-2">
                 <Mark team={l.team} headshotUrl={l.headshot} label={l.name} size={36} />
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-[color:var(--flat)]">{l.name}</div>
+                  <div className="truncate text-sm font-bold text-[color:var(--flat)]"><PlayerName league={game.league} id={idFromHeadshot(l.headshot)} name={l.name} team={l.team} gameId={game.id} /></div>
                   <div className="text-[11px] text-zinc-400">
                     {l.team} · {l.category} · <span className="tabular">{l.line}</span>
                   </div>
@@ -272,7 +274,7 @@ export default function GameDetailView({ bundle }: { bundle: DetailBundle }) {
             {detail.injuries.map((inj) => (
               <li key={`${inj.team}-${inj.name}`} className="flex items-center gap-2 text-sm">
                 <Mark team={inj.team} headshotUrl={inj.headshot} label={inj.name} size={32} />
-                <span className="min-w-0 flex-1 truncate text-[color:var(--flat)]">{inj.name}</span>
+                <span className="min-w-0 flex-1 truncate text-[color:var(--flat)]"><PlayerName league={game.league} id={idFromHeadshot(inj.headshot)} name={inj.name} team={inj.team} gameId={game.id} /></span>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">{inj.status}</span>
               </li>
             ))}

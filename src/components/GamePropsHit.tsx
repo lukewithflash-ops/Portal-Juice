@@ -1,5 +1,6 @@
 "use client";
 
+import PlayerName from "@/components/PlayerName";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import HitChip from "@/components/HitChip";
@@ -43,7 +44,7 @@ export default function GamePropsHit({ league, gameId, initial, initialProvider 
               className="press flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-bold text-white">{p.name} <span className="text-[10px] font-bold text-zinc-500">{p.team}</span></span>
+                <span className="block truncate text-[13px] font-bold text-white"><PlayerName league={league} id={p.athleteId} name={p.name} team={p.team} gameId={gameId} /> <span className="text-[10px] font-bold text-zinc-500">{p.team}</span></span>
                 <span className="block truncate text-[11px] text-zinc-500">{p.statLabel} {p.line}{p.openLine != null && p.openLine !== p.line ? ` · opened ${p.openLine}` : ""}</span>
               </span>
               <HitChip req={{ league, athleteId: p.athleteId, stat: p.stat, line: p.line }} />

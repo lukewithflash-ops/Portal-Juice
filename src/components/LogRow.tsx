@@ -1,5 +1,7 @@
 "use client";
 
+import PlayerName from "@/components/PlayerName";
+import { idFromHeadshot } from "@/lib/paperworkOpen";
 import { sideLine } from "@/lib/plusLegs";
 import { gameRoute } from "@/lib/gameRoute";
 import PortalRecap from "@/components/PortalRecap";
@@ -58,7 +60,7 @@ export default function LogRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             {live ? <span className="h-1.5 w-1.5 flex-none animate-pulse rounded-full bg-[color:var(--minus)]" aria-label="Live" /> : null}
-            <span className="truncate text-sm font-bold text-[color:var(--flat)]">{pick.subject}</span>
+            <span className="truncate text-sm font-bold text-[color:var(--flat)]">{player && pick.league ? <PlayerName league={pick.league} id={player.id ?? idFromHeadshot(look?.mark?.img)} name={player.name} gameId={pick.gameId ?? null}>{pick.subject}</PlayerName> : pick.subject}</span>
             {player ? <NoteTag player={player} /> : null}
           </div>
           <div className="truncate text-[11px] text-zinc-500">

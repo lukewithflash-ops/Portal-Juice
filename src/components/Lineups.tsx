@@ -3,6 +3,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { headshotFor } from "@/lib/faces";
+import PlayerName from "@/components/PlayerName";
 import type { LivePlayer, LiveSnap } from "@/lib/live";
 import { lineupOf } from "@/lib/lineup";
 import { getPicks, getServerPicks, subscribe } from "@/lib/pickStore";
@@ -19,7 +20,7 @@ function Chip({ p, league, mine, noted, dim }: { p: LivePlayer; league: string; 
     >
       <span className="h-5 w-5 flex-none overflow-hidden rounded-full bg-zinc-800">{face ? <img src={face} alt="" className="h-full w-full object-cover" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} /> : null}</span>
       {p.jersey ? <span className="tabular text-[10px] text-zinc-500">#{p.jersey}</span> : null}
-      <span className="truncate font-bold">{p.name}</span>
+      <PlayerName league={league} id={p.id} name={p.name} className="truncate font-bold" />
       {p.pos ? <span className="text-[9px] text-zinc-500">{p.pos}</span> : null}
       {mine ? <span aria-label="On your picks">⭐</span> : null}
       {noted ? <span aria-label="In your notes">📝</span> : null}

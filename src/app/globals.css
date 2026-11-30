@@ -1329,3 +1329,31 @@ body { min-height: 0; }
 .bk-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: bk-draw 900ms ease-out forwards; }
 @keyframes bk-draw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .bk-line { animation: none; stroke-dashoffset: 0; } }
+
+/* ---- Portal Paperwork (player file) ---- */
+.pw-name { text-decoration: underline dotted color-mix(in srgb, var(--neon-magenta) 55%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1px; -webkit-tap-highlight-color: transparent; border-radius: 4px; }
+.pw-name:hover { color: #fff; text-decoration-color: var(--neon-magenta); }
+.pw-name:active { background: rgba(192, 38, 255, .18); }
+.pw-name:focus-visible { outline: 2px solid var(--neon-magenta); outline-offset: 2px; }
+.pw-sheet { padding-top: 1rem; }
+.pw-doc { position: relative; }
+.pw-stamp { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .55rem; border: 1.5px solid var(--neon-magenta); border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: .28em; text-transform: uppercase; color: var(--neon-magenta); text-shadow: 0 0 8px rgba(232,121,249,.7); box-shadow: 0 0 12px rgba(192,38,255,.35), inset 0 0 10px rgba(192,38,255,.2); transform: rotate(-1.5deg); }
+.pw-stamp::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--neon-magenta); box-shadow: 0 0 8px var(--neon-magenta); }
+.pw-face { width: 72px; height: 72px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 999px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--team) 55%, #1a0a2e), #07030f 72%); border: 2px solid var(--team); box-shadow: 0 0 0 3px rgba(192,38,255,.35), 0 0 22px color-mix(in srgb, var(--team) 70%, #c026ff); }
+.pw-pill { display: inline-flex; align-items: center; padding: .1rem .5rem; border: 1px solid rgba(255,255,255,.15); border-radius: 999px; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
+.pw-note { border-left: 2px solid var(--gold); padding: .35rem .6rem; background: rgba(245,197,66,.06); border-radius: 0 8px 8px 0; font-size: 12px; line-height: 1.4; color: #e4e4e7; }
+.pw-cell { border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); border-radius: 10px; padding: .35rem .45rem; }
+.pw-cell dt { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: .12em; color: #a1a1aa; }
+.pw-cell dd { font-weight: 900; color: #fff; font-size: 12px; }
+.pw-sec { margin-top: .9rem; border: 1px solid rgba(192,38,255,.22); border-radius: 14px; padding: .7rem .75rem; background: linear-gradient(180deg, rgba(192,38,255,.07), rgba(8,4,16,.4)); }
+.pw-h { display: flex; justify-content: space-between; gap: .5rem; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .16em; color: #e9d5ff; }
+.pw-edge { display: flex; align-items: center; gap: .4rem; padding: .5rem .55rem; border-radius: 12px; border: 1px solid rgba(255,255,255,.08); background: rgba(0,0,0,.25); }
+.pw-edge:hover { border-color: rgba(192,38,255,.5); }
+.pw-pct { display: inline-flex; flex-direction: column; align-items: center; min-width: 2.6rem; padding: .1rem .2rem; border: 1px solid; border-radius: 8px; line-height: 1.1; }
+.pw-table { border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pw-table th { font-size: 9px; font-weight: 900; letter-spacing: .1em; color: #a1a1aa; padding: 0 .3rem .3rem; text-align: right; }
+.pw-table td { padding: .32rem .3rem; text-align: right; font-weight: 800; color: #fff; border-top: 1px solid rgba(255,255,255,.06); white-space: nowrap; }
+.pw-avg { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(245,197,66,.7); pointer-events: none; z-index: 1; }
+.pw-avg span { position: absolute; right: 0; top: -13px; font-size: 9px; font-weight: 900; color: var(--gold); }
+.pw-bullet { color: var(--neon-magenta); text-shadow: 0 0 6px var(--neon-magenta); font-size: 10px; line-height: 1.6; }
+.pw-table th:nth-child(-n+2) { text-align: left; }

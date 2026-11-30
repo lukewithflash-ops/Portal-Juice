@@ -285,7 +285,7 @@ export function statFromMarket(league: string, market: string): string | null {
   if (/rush.*rec.*(td|touchdown)|(td|touchdown).*(rush.*rec)/.test(m)) return "rushRecTd";
   if (/receiv.*(td|touchdown)|\brec(\s+|\.)?tds?\b/.test(m)) return "receivingTouchdowns";
   if (/rush.*(td|touchdown)|\brush(\s+|\.)?tds?\b/.test(m)) return "rushingTouchdowns";
-  if (/goal/.test(m) && league !== "nhl") return "totalGoals";
+  if (/goal/.test(m) && league !== "nhl" && !HOOPS_LEAGUES.has(league)) return "totalGoals";
   if (/earned run/.test(m)) return "earnedRuns";
   if (/steal/.test(m)) return "steals";
   if (/block/.test(m)) return "blocks";

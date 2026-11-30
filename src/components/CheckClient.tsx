@@ -1,5 +1,6 @@
 "use client";
 
+import PlayerName from "@/components/PlayerName";
 import { NoteTag, PastNotes } from "@/components/Notes";
 import HitChip from "@/components/HitChip";
 import dynamic from "next/dynamic";
@@ -620,7 +621,7 @@ function LegPanel({ r, flag }: { r: LegReport; flag: "weakest" | "strongest" | n
               </span>
             ) : null}
             <h3 className="text-[15px] font-bold text-[color:var(--flat)]">
-              {r.title} {r.player ? <NoteTag player={r.player} /> : null}{" "}
+              {r.player && r.league ? <PlayerName league={r.league} id={r.player.id ?? null} name={r.player.name} gameId={r.gameId || null}>{r.title}</PlayerName> : r.title} {r.player ? <NoteTag player={r.player} /> : null}{" "}
               {r.heat ? <HitChip req={{ league: r.league, athleteId: r.heat.athleteId, stat: r.heat.stat, line: r.heat.line }} /> : null}
             </h3>
             <p className="text-[11px] text-zinc-500">

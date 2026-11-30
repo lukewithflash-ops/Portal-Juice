@@ -12,6 +12,7 @@ const SweatWatch = dynamic(() => import("@/components/SweatMode"), { ssr: false 
 const InstallCapture = dynamic(() => import("@/components/InstallCapture"), { ssr: false });
 const DeployWatch = dynamic(() => import("@/components/DeployWatch"), { ssr: false });
 const OpenBeacon = dynamic(() => import("@/components/OpenBeacon"), { ssr: false });
+const PaperworkHost = dynamic(() => import("@/components/PaperworkHost"), { ssr: false });
 const WinBurst = dynamic(() => import("@/components/WinBurst"), { ssr: false });
 const NativeOffline = dynamic(() => import("@/components/NativeOffline"), { ssr: false });
 
@@ -39,6 +40,7 @@ export default function LazyChrome() {
       <QuestAgent />
       <NativeOffline />
       <WinBurst />
+      <PaperworkHost />
     </>
   );
 }

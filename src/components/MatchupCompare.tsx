@@ -1,6 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import PlayerName from "@/components/PlayerName";
 import { espnImg } from "@/lib/espnImg";
 import { DASH } from "@/lib/cheatSheetFormat";
 import type { SheetPlayer, SheetRow, SheetStarter } from "@/lib/cheatSheetShared";
@@ -10,26 +11,26 @@ function Tone({ edge, side, children }: { edge: "home" | "away" | null; side: "h
   return <span className={win ? "font-bold text-[color:var(--plus)]" : "text-zinc-200"}>{children}</span>;
 }
 
-function Starter({ title, s }: { title: string; s: SheetStarter | null }) {
+function Starter({ title, s, league, gameId, team }: { title: string; s: SheetStarter | null; league: string; gameId: string; team: string }) {
   if (!s) return <p className="text-[12px] text-zinc-500">{title}: {DASH}</p>;
   return (
     <div>
       <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{title}</p>
-      <p className="text-[13px] font-bold text-white">{s.name}{s.hand !== DASH ? ` (${s.hand})` : ""}</p>
+      <p className="text-[13px] font-bold text-white">{s.name && s.name !== DASH ? <PlayerName league={league} name={s.name} team={team} gameId={gameId} /> : s.name}{s.hand !== DASH ? ` (${s.hand})` : ""}</p>
       <p className="tabular text-[12px] text-zinc-300">ERA {s.era} · WHIP {s.whip} · {s.record}</p>
       <p className="mt-0.5 text-[11px] leading-snug text-zinc-500">Last starts: {s.recent}</p>
     </div>
   );
 }
 
-function Players({ rows }: { rows: SheetPlayer[] }) {
+function Players({ rows, league, gameId }: { rows: SheetPlayer[]; league: string; gameId: string }) {
   if (!rows.length) return <p className="text-[12px] text-zinc-500">No key-player lines posted. {DASH}</p>;
   return (
     <ul className="space-y-2">
       {rows.map((p) => (
         <li key={`${p.team}-${p.name}-${p.category}`} className="rounded-lg bg-white/[0.03] px-2.5 py-2">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="text-[13px] font-bold text-white">{p.name} <span className="font-semibold text-zinc-500">{p.teamAbbr}</span></p>
+            <p className="text-[13px] font-bold text-white"><PlayerName league={league} name={p.name} team={p.teamAbbr} gameId={gameId} /> <span className="font-semibold text-zinc-500">{p.teamAbbr}</span></p>
             <p className="text-[11px] text-zinc-500">{p.injury !== DASH ? p.injury : "Active"}</p>
           </div>
           <p className="tabular text-[12px] text-zinc-300">{p.category !== DASH ? p.category : "Leader"} · season {p.season} · last 5 {p.last5}</p>
@@ -79,14 +80,14 @@ export default function MatchupCompare({ row, compact = false }: { row: SheetRow
 
       {row.starters ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Starter title={`${row.away.abbr} starter`} s={row.starters.away} />
-          <Starter title={`${row.home.abbr} starter`} s={row.starters.home} />
+          <Starter title={`${row.away.abbr} starter`} s={row.starters.away} league={row.league} gameId={row.id} team={row.away.abbr} />
+          <Starter title={`${row.home.abbr} starter`} s={row.starters.home} league={row.league} gameId={row.id} team={row.home.abbr} />
         </div>
       ) : null}
 
       <div>
         <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Key players</p>
-        <Players rows={row.players} />
+        <Players rows={row.players} league={row.league} gameId={row.id} />
       </div>
     </div>
   );
