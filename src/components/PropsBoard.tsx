@@ -12,6 +12,10 @@ import { gameRoute } from "@/lib/gameRoute";
 import { matchupKey } from "@/lib/notesCore";
 import type { PropsGroup } from "@/lib/espn";
 import { useVip } from "@/lib/vipClient";
+import dynamic from "next/dynamic";
+import type { PropRef } from "@/components/HitRatePanel";
+
+const PropSheet = dynamic(() => import("@/components/HitRatePanel"), { ssr: false });
 
 /** Free sees the heat on this many rows; VIP sees the full map. */
 const FREE_HEAT_ROWS = 6;
@@ -32,6 +36,8 @@ export default function PropsBoard({ groups }: { groups: PropsGroup[] }) {
   const [rates, setRates] = useState<Record<string, number | null>>({});
   const vip = useVip();
   const full = vip.vip;
+  const [sheet, setSheet] = useState<PropRef | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
   let heatShown = 0;
   const onRate = useCallback((k: string, r: number | null) => setRates((m) => (m[k] === r ? m : { ...m, [k]: r })), []);
   const stats = useMemo(() => {
@@ -63,11 +69,17 @@ export default function PropsBoard({ groups }: { groups: PropsGroup[] }) {
         <Mark team={p.team} headshotUrl={p.headshot} label={p.name} size={32} league={g.game.league} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-bold text-[color:var(--flat)]">
-            {p.name} <NoteTag player={{ name: p.name, id: p.athleteId ?? null }} />
+            {k && chosen != null && p.athleteId && open ? (
+              <button type="button" className="press text-left hover:text-white" onClick={() => setSheet({ league: g.game.league, athleteId: p.athleteId!, stat: k, statLabel: statLabel(g.game.league, k), line: chosen, gameId: g.game.id, name: p.name, team: p.team })} data-testid="prop-open-hitrates">
+                {p.name}
+              </button>
+            ) : p.name}{" "}
+            <NoteTag player={{ name: p.name, id: p.athleteId ?? null }} />
           </div>
           <div className="truncate text-[11px] text-zinc-500">
             {p.market}
             {flat ? ` · ${g.game.away.abbr} @ ${g.game.home.abbr}` : ""}
+            {k && chosen != null && p.athleteId && open ? <span className="text-purple-200/70"> · tap for hit rates</span> : null}
           </div>
         </div>
         {k && chosen != null && p.athleteId ? (
@@ -98,6 +110,7 @@ export default function PropsBoard({ groups }: { groups: PropsGroup[] }) {
 
   return (
     <>
+      {sheet ? <PropSheet prop={sheet} onClose={closeSheet} /> : null}
       <div className="mb-4 space-y-2" data-testid="heat-filters">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="League">
           {["all", ...leagues].map((l) => (
@@ -131,7 +144,7 @@ export default function PropsBoard({ groups }: { groups: PropsGroup[] }) {
             </Link>
           )}
         </div>
-        <p className="text-[11px] text-zinc-500">Chips: times over the line in each player’s last 10 games, from ESPN game logs. Green cleared often, red rarely. Past games, not a promise.</p>
+        <p className="text-[11px] text-zinc-500">Tap a player for L5 / L10 / L20 / season / vs-opponent hit rates and a game-log chart. Chips: times over the line in each player’s last 10 games, from ESPN game logs. Green cleared often, red rarely. Past games, not a promise.</p>
         {vip.loaded && !full ? (
           <p className="web-only text-[11px] text-zinc-400" data-testid="heat-free-note">
             Free shows the heat on the first {FREE_HEAT_ROWS} players.{" "}

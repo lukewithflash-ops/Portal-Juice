@@ -7,6 +7,8 @@ import type { DetailBundle, HydratedProp } from "@/lib/espn";
 import { ptDayTime } from "@/lib/time";
 import { edgeCheck, formLines } from "@/lib/edge";
 import MatchupOnGame from "@/components/MatchupOnGame";
+import GamePropsHit, { type PropHitRow } from "@/components/GamePropsHit";
+import { statFromMarket, statLabel } from "@/lib/breakdown";
 
 function Fold({
   title,
@@ -27,45 +29,45 @@ function Fold({
   );
 }
 
-function PropGroups({ props, provider, total }: { props: HydratedProp[]; provider: string | null; total: number }) {
+const lineNum = (s: string | null) => {
+  const m = /-?\d+(?:\.\d+)?/.exec(s ?? "");
+  return m ? Number(m[0]) : null;
+};
+
+function PropGroups({ props, provider, total, league, gameId }: { props: HydratedProp[]; provider: string | null; total: number; league: string; gameId: string }) {
   if (!props.length) {
     return <p className="text-sm text-zinc-400">No main player over/under lines posted for this game.</p>;
   }
-  const groups = new Map<string, HydratedProp[]>();
+  const rows: PropHitRow[] = [];
+  const plain: HydratedProp[] = [];
   for (const p of props) {
-    const list = groups.get(p.market) ?? [];
-    list.push(p);
-    groups.set(p.market, list);
+    const stat = statFromMarket(league, p.market);
+    const line = lineNum(p.line);
+    if (stat && line != null && /^\d+$/.test(p.athleteId)) rows.push({ athleteId: p.athleteId, name: p.name, team: p.team, market: p.market, stat, statLabel: statLabel(league, stat), line, openLine: lineNum(p.openLine) });
+    else plain.push(p);
   }
   return (
     <div className="space-y-3">
       <p className="text-[11px] text-zinc-500">
         {provider ? `${provider}. ` : ""}
         Showing {props.length}
-        {total > props.length ? ` of ${total}` : ""} main lines ESPN returned. No price is filled in.
+        {total > props.length ? ` of ${total}` : ""} main lines ESPN returned. Tap a player for hit rates.
       </p>
-      {[...groups.entries()].map(([market, rows]) => (
-        <div key={market}>
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">{market}</h3>
-          <ul className="mt-1 space-y-1.5">
-            {rows.map((p) => (
-              <li key={`${p.athleteId}-${p.market}`} className="flex items-center gap-2 text-sm">
-                <Mark team={p.team} headshotUrl={p.headshot} label={p.name} size={32} />
-                <span className="min-w-0 flex-1 truncate text-[color:var(--flat)]">
-                  {p.name}
-                  {p.team ? <span className="text-zinc-500"> · {p.team}</span> : null}
-                </span>
-                <span className="tabular text-right font-black text-[color:var(--flat)]">
-                  {p.line}
-                  {p.openLine ? (
-                    <span className="mt-0.5 block text-[10px] font-medium text-zinc-500">Opened {p.openLine}</span>
-                  ) : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {rows.length ? <GamePropsHit league={league} gameId={gameId} initial={rows} initialProvider={provider} /> : null}
+      {plain.length ? (
+        <ul className="mt-1 space-y-1.5">
+          {plain.map((p) => (
+            <li key={`${p.athleteId}-${p.market}`} className="flex items-center gap-2 text-sm">
+              <Mark team={p.team} headshotUrl={p.headshot} label={p.name} size={32} />
+              <span className="min-w-0 flex-1 truncate text-[color:var(--flat)]">
+                {p.name}
+                <span className="text-zinc-500"> · {p.market}</span>
+              </span>
+              <span className="tabular text-right font-black text-[color:var(--flat)]">{p.line}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -152,7 +154,7 @@ export default function GameDetailView({ bundle }: { bundle: DetailBundle }) {
       <MatchupOnGame league={game.league} id={game.id} />
 
       <Fold title="Show all lines">
-        <PropGroups props={props} provider={propProvider} total={propTotal} />
+        <PropGroups props={props} provider={propProvider} total={propTotal} league={game.league} gameId={game.id} />
         <Milestones league={game.league} gameId={game.id} rows={bundle.milestones ?? []} />
       </Fold>
 

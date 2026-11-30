@@ -2,6 +2,9 @@
 
 import { NoteTag, PastNotes } from "@/components/Notes";
 import HitChip from "@/components/HitChip";
+import dynamic from "next/dynamic";
+
+const HitRatePanel = dynamic(() => import("@/components/HitRatePanel").then((m) => m.HitRatePanel), { ssr: false, loading: () => <div className="skel h-40 rounded-xl" /> });
 import { matchupKey } from "@/lib/notesCore";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -10,6 +13,7 @@ import {
   PENDING_BREAKDOWN,
   STAT_OPTIONS,
   breakdownView,
+  statLabel,
   leanFill,
   legLabel,
   legsFromParam,
@@ -633,6 +637,7 @@ function LegPanel({ r, flag }: { r: LegReport; flag: "weakest" | "strongest" | n
           ) : null}
         </div>
         {r.player ? <PastNotes name={r.player.name} id={r.player.id} /> : null}
+        {r.heat ? <HitRateToggle r={r} /> : null}
         {breakdownView(r) === "pending" ? (
           <p className="text-[13px] text-zinc-400">{PENDING_BREAKDOWN}</p>
         ) : (
@@ -681,6 +686,24 @@ function LegPanel({ r, flag }: { r: LegReport; flag: "weakest" | "strongest" | n
         )}
       </div>
     </article>
+  );
+}
+
+function HitRateToggle({ r }: { r: LegReport }) {
+  const [open, setOpen] = useState(false);
+  if (!r.heat) return null;
+  const h = r.heat;
+  return (
+    <div data-testid="breakdown-hitrates">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="press rounded-full border border-purple-400/50 px-3 py-1 text-[12px] font-bold text-purple-100">
+        {open ? "Hide hit rates" : "📊 Hit rates · L5 / L10 / L20 / vs opp"}
+      </button>
+      {open ? (
+        <div className="mt-2">
+          <HitRatePanel prop={{ league: r.league, athleteId: h.athleteId, stat: h.stat, statLabel: statLabel(r.league, h.stat), line: h.line, side: h.under ? "under" : "over", gameId: r.gameId || null, name: r.player?.name }} />
+        </div>
+      ) : null}
+    </div>
   );
 }
 

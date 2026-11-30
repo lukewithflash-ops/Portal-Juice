@@ -8,6 +8,7 @@ import { SHEET_LEAGUES, isSheetTeaser, type SheetLeagueId, type SheetPayload, ty
 import WhyLeanBlock from "@/components/WhyLeanBlock";
 import MatchupCompare from "@/components/MatchupCompare";
 import { useVip } from "@/lib/vipClient";
+import GamePropsHit from "@/components/GamePropsHit";
 
 function injLine(row: SheetRow, side: "home" | "away"): string {
   const list = row[side].injuries;
@@ -15,8 +16,9 @@ function injLine(row: SheetRow, side: "home" | "away"): string {
   return list.slice(0, 3).map((i) => `${i.name} (${i.status})`).join(", ") + (list.length > 3 ? ` +${list.length - 3}` : "");
 }
 
-function GameCard({ row }: { row: SheetRow }) {
+function GameCard({ row, league }: { row: SheetRow; league: string }) {
   const [open, setOpen] = useState(false);
+  const [props, setProps] = useState(false);
   return (
     <li className="rounded-2xl border border-white/10 bg-white/[0.03] p-3" data-testid="sheet-row">
       <div className="flex items-start gap-2">
@@ -52,6 +54,10 @@ function GameCard({ row }: { row: SheetRow }) {
         {open ? "Hide matchup" : "Defense & players"}
       </button>
       {open ? <MatchupCompare row={row} compact /> : null}
+      <button type="button" onClick={() => setProps((v) => !v)} className="press mt-2 ml-4 text-[12px] font-bold text-purple-200" data-testid="sheet-props-toggle" aria-expanded={props}>
+        {props ? "Hide props" : "📊 Props & hit rates"}
+      </button>
+      {props ? <GamePropsHit league={league} gameId={row.id} /> : null}
     </li>
   );
 }
@@ -116,7 +122,7 @@ export default function CheatSheetClient() {
 
       {data && !isSheetTeaser(data) ? (
         data.games.length ? (
-          <ul className="space-y-3">{data.games.map((g) => <GameCard key={g.id} row={g} />)}</ul>
+          <ul className="space-y-3">{data.games.map((g) => <GameCard key={g.id} row={g} league={lg} />)}</ul>
         ) : (
           <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-[13px] text-zinc-400">No {data.label} games on the current slate.</p>
         )

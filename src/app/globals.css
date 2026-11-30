@@ -1303,3 +1303,16 @@ body { min-height: 0; }
 @keyframes box-shim { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .box-live, .box-skel { animation: none; } }
 .box-score { content-visibility: auto; contain-intrinsic-size: auto 900px; }
+
+/* ---- Prop hit rates (t194) ---- */
+.hr-tile { background: color-mix(in srgb, var(--heat) 9%, rgba(255,255,255,.03)); border: 1px solid color-mix(in srgb, var(--heat) 35%, transparent); }
+.hr-line { border-top: 1.5px dashed rgba(245, 197, 66, .85); z-index: 1; }
+.hr-line span { position: absolute; right: 0; top: -15px; font-size: 9px; font-weight: 900; color: var(--gold); background: #0b0b12; padding: 0 3px; border-radius: 4px; }
+.hr-bar { transform-origin: bottom; animation: hr-grow 420ms cubic-bezier(.2,.9,.25,1) both; }
+.hr-bar.is-hit { background: linear-gradient(180deg, var(--plus), color-mix(in srgb, var(--plus) 45%, transparent)); box-shadow: 0 0 10px color-mix(in srgb, var(--plus) 45%, transparent); }
+.hr-bar.is-miss { background: linear-gradient(180deg, var(--minus), color-mix(in srgb, var(--minus) 40%, transparent)); }
+.hr-bar.is-push { background: rgba(255,255,255,.35); }
+@keyframes hr-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.streak-hot { color: #1a0d00; background: linear-gradient(90deg, #ffb703, #ff6b00); box-shadow: 0 0 14px rgba(255, 140, 0, .55); animation: streak-flicker 1.8s ease-in-out infinite; }
+@keyframes streak-flicker { 0%, 100% { box-shadow: 0 0 10px rgba(255,140,0,.45); } 50% { box-shadow: 0 0 20px rgba(255,90,0,.75); } }
+@media (prefers-reduced-motion: reduce) { .hr-bar, .streak-hot { animation: none; } }
