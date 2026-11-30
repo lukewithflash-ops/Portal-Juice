@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
       ["/settings", "/account"],
       ["/help", "/ask"],
       ["/team", "/more"],
+      ["/rich", "/cappers/richofftheball"],
     ];
     return [
       { source: "/", destination: "/lines", permanent: false },

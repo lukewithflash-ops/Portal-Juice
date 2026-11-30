@@ -23,7 +23,7 @@ export default async function Page() {
         <OwnerPickPanel slot="vip" view={vip} locked={!isVip} />
         <OwnerPickPanel slot="free" view={free} />
       </div>
-      <p className="mb-4 text-right text-[12px]"><Link href="/record" className="font-semibold text-[color:var(--gold)]">Official record →</Link></p>
+      <p className="mb-4 flex justify-end gap-4 text-[12px]"><Link href="/rich" className="font-semibold text-[color:var(--portal-green)]" data-testid="rich-entry">Rich&apos;s Picks →</Link><Link href="/record" className="font-semibold text-[color:var(--gold)]">Official record →</Link></p>
       <VipClient />
     </>
   );

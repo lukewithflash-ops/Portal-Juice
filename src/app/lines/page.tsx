@@ -42,7 +42,7 @@ export default async function LinesPage() {
         <OwnerPickPanel slot="free" view={opFree} />
         <OwnerPickPanel slot="vip" view={opVip} locked={!isVip} />
       </div>
-      <p className="mb-4 text-right text-[12px]"><Link href="/record" className="font-semibold text-[color:var(--gold)]">Official record →</Link></p>
+      <p className="mb-4 flex justify-end gap-4 text-[12px]"><Link href="/rich" className="font-semibold text-[color:var(--portal-green)]" data-testid="rich-entry">Rich&apos;s Picks →</Link><Link href="/record" className="font-semibold text-[color:var(--gold)]">Official record →</Link></p>
       <div className="mb-4">
         <PortalPickPanel pick={portal.pick} record={portal.record} tracked={portal.tracked} compact />
       </div>

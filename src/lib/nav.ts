@@ -21,7 +21,7 @@ export const SECTIONS: Section[] = [
       { href: "/mvp", label: "MVP" },
       { href: "/lines/board", label: "Board" },
     ],
-    owns: ["/lines", "/vip", "/record", "/games", "/props", "/best", "/trends", "/news", "/mvp", "/lines/board", "/teams", "/sports"],
+    owns: ["/lines", "/vip", "/record", "/cappers", "/games", "/props", "/best", "/trends", "/news", "/mvp", "/lines/board", "/teams", "/sports"],
   },
   { id: "live", label: "Live", href: "/live", subs: [], owns: ["/live"] },
   {
