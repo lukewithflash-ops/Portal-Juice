@@ -581,7 +581,7 @@ async function loadPropsBoard(day: string): Promise<{ groups: PropsGroup[]; fetc
     const teams: Record<string, string> = { [game.home.id]: game.home.abbr, [game.away.id]: game.away.abbr };
     const [props, milestones] = await Promise.all([
       hydrate(league, raw.drafts.slice(0, 6), raw.provider || "ESPN", teams),
-      hydrate(league, raw.milestones.slice(0, 30), raw.provider || "ESPN", teams),
+      hydrate(league, raw.milestones.slice(0, 12), raw.provider || "ESPN", teams),
     ]);
     groups.push({ game, provider: raw.provider, total: raw.total, props, milestones });
   }

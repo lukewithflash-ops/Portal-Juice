@@ -38,7 +38,7 @@ function Bankroll({ picks }: { picks: Pick[] }) {
         </defs>
         <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,.18)" strokeDasharray="3 4" />
         <path d={area} fill="url(#bk-fill)" />
-        <path d={d} fill="none" stroke={c} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" className="bk-line" style={{ filter: `drop-shadow(0 0 5px ${c})` }} />
+        <path d={d} fill="none" stroke={c} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="bk-line" style={{ filter: `drop-shadow(0 0 5px ${c})` }} />
       </svg>
       <div className="mt-1 grid grid-cols-3 gap-2 text-center text-[11px]">
         <div><div className="text-zinc-500">Peak</div><div className="tabular font-black text-white">{u(b.peak)}</div></div>

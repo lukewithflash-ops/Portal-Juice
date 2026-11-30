@@ -1,31 +1,23 @@
 import ScrollReset from "@/components/ScrollReset";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Orbitron } from "next/font/google";
-import InstallCapture from "@/components/InstallCapture";
 import { NATIVE_BOOT } from "@/lib/native";
-import DeployWatch from "@/components/DeployWatch";
 import SyncAgent from "@/components/SyncAgent";
-import OpenBeacon from "@/components/OpenBeacon";
 import { PrefsProvider } from "@/components/Prefs";
 import NotifyBanner from "@/components/NotifyBanner";
 import SiteHeader from "@/components/SiteHeader";
 import LiveBanner from "@/components/LiveBanner";
-import LaunchWelcome from "@/components/LaunchWelcome";
-import GiftNotePopup from "@/components/GiftNotePopup";
 import ChromeVars from "@/components/ChromeVars";
 import PortalWipe from "@/components/PortalWipe";
-import { AutoGrade } from "@/components/AutoGrade";
 import { UndoToast } from "@/components/PickEdit";
-import SweatWatch from "@/components/SweatMode";
-import { QuestAgent } from "@/components/Quests";
 import { Suspense } from "react";
 import { LiveHubProvider } from "@/components/LiveHub";
 import SiteFooter from "@/components/SiteFooter";
 import SectionTabs from "@/components/SectionTabs";
 import BottomTabs from "@/components/BottomTabs";
-import NativeOffline from "@/components/NativeOffline";
 import ThemeApply from "@/components/ThemeApply";
 import PageEnter from "@/components/PageEnter";
+import LazyChrome from "@/components/LazyChrome";
 import { SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
 import "./globals.css";
 
@@ -74,10 +66,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${geistSans.variable} ${geistMono.variable} ${display.variable} portal-bg antialiased`}>
         <PrefsProvider>
           <LiveHubProvider>
-            <InstallCapture />
-            <DeployWatch />
             <SyncAgent />
-          <OpenBeacon />
             <div className="pj-app flex flex-col">
               {/* One sticky stack: nav, live banner, then page bars (league chips). Solid, no gaps. */}
               <div className="top-stack">
@@ -92,13 +81,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <div id="pj-scroll" className="pj-scroll flex flex-col">
               <ChromeVars />
               <PortalWipe />
-              <LaunchWelcome />
-              <GiftNotePopup />
-              <AutoGrade />
               <UndoToast />
               <Suspense fallback={null}>
-                <SweatWatch />
-                <QuestAgent />
+                <LazyChrome />
               </Suspense>
               <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-8 pt-4">
                 <NotifyBanner />
@@ -108,7 +93,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               </div>
             </div>
             <BottomTabs />
-            <NativeOffline />
             {process.env.PJ_COINS === "1" ? <ThemeApply /> : null}
           </LiveHubProvider>
         </PrefsProvider>

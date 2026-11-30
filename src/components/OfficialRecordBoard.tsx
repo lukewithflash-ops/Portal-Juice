@@ -82,7 +82,8 @@ function PickRow({ row }: { row: OfficialRow }) {
   );
 }
 
-export function OfficialRecordBoard({ board }: { board: OfficialBoard }) {
+export function OfficialRecordBoard({ board, limit }: { board: OfficialBoard; limit?: number }) {
+  const shown = limit && limit < board.rows.length ? board.rows.slice(0, limit) : board.rows;
   return (
     <div className="space-y-4" data-testid="official-record">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -97,11 +98,18 @@ export function OfficialRecordBoard({ board }: { board: OfficialBoard }) {
       <section className="foil-tile rounded-2xl px-4 py-2">
         <h2 className="py-3 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Every official pick</h2>
         {board.rows.length ? (
+          <>
           <ol className="pb-2">
-            {board.rows.map((row) => (
+            {shown.map((row) => (
               <PickRow key={row.id} row={row} />
             ))}
           </ol>
+          {shown.length < board.rows.length ? (
+            <Link href="/record?all=1" prefetch={false} className="press mb-3 block rounded-xl border border-white/10 py-2.5 text-center text-[13px] font-bold text-[color:var(--gold)]" data-testid="record-all">
+              Show all {board.rows.length} picks
+            </Link>
+          ) : null}
+          </>
         ) : (
           <p className="pb-4 text-sm text-zinc-400">No graded official picks yet. They land here after the final, losses included.</p>
         )}

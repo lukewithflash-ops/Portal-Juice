@@ -1316,3 +1316,16 @@ body { min-height: 0; }
 .streak-hot { color: #1a0d00; background: linear-gradient(90deg, #ffb703, #ff6b00); box-shadow: 0 0 14px rgba(255, 140, 0, .55); animation: streak-flicker 1.8s ease-in-out infinite; }
 @keyframes streak-flicker { 0%, 100% { box-shadow: 0 0 10px rgba(255,140,0,.45); } 50% { box-shadow: 0 0 20px rgba(255,90,0,.75); } }
 @media (prefers-reduced-motion: reduce) { .hr-bar, .streak-hot { animation: none; } }
+
+/* ---- Win burst (t194) ---- */
+.win-ring { position: absolute; width: 140px; height: 140px; border-radius: 999px; border: 3px solid var(--plus); box-shadow: 0 0 40px var(--plus), inset 0 0 30px rgba(192,38,255,.6); animation: win-ring 900ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes win-ring { 0% { transform: scale(.2); opacity: 0; } 30% { opacity: 1; } 100% { transform: scale(3.2); opacity: 0; } }
+.win-sparks { position: absolute; width: 0; height: 0; }
+.win-sparks span { position: absolute; width: 5px; height: 16px; border-radius: 3px; background: linear-gradient(var(--plus), #c026ff); transform: rotate(var(--a)) translateY(0); animation: win-spark 800ms ease-out both; }
+@keyframes win-spark { from { transform: rotate(var(--a)) translateY(0); opacity: 1; } to { transform: rotate(var(--a)) translateY(-150px); opacity: 0; } }
+.win-tile { background: rgba(8, 4, 16, .92); border: 1px solid rgba(57,255,20,.55); box-shadow: 0 0 36px rgba(57,255,20,.35), 0 0 60px rgba(192,38,255,.25); animation: win-tile 2600ms cubic-bezier(.2,.9,.25,1) both; }
+@keyframes win-tile { 0% { transform: scale(.6); opacity: 0; } 12% { transform: scale(1.06); opacity: 1; } 20% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .win-ring, .win-sparks span { animation: none; display: none; } .win-tile { animation: none; } }
+.bk-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: bk-draw 900ms ease-out forwards; }
+@keyframes bk-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .bk-line { animation: none; stroke-dashoffset: 0; } }

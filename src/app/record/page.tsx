@@ -25,12 +25,12 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function RecordPage() {
-  const board = await loadOfficialBoard();
+export default async function RecordPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
+  const [board, sp] = await Promise.all([loadOfficialBoard(), searchParams]);
   return (
     <>
       <PageHeader title="Official record" sub={OFFICIAL_NOTE} />
-      <OfficialRecordBoard board={board} />
+      <OfficialRecordBoard board={board} limit={sp.all ? undefined : 40} />
       <p className="mt-6 text-center text-[12px] text-zinc-500">
         Also on <Link href="/lines" className="font-semibold text-[color:var(--gold)]">Lines</Link> and <Link href="/vip" className="font-semibold text-[color:var(--gold)]">VIP</Link>.
       </p>
