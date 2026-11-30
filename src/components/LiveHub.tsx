@@ -388,7 +388,7 @@ export function LiveHubProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-const ICON: Record<GameAlert["kind"], string> = { tile: "📺", score: "🔢", lead: "🔁", big: "💥", close: "🔥", cleared: "🟡", final: "🏁", player: "⭐", sub: "🪑", almost: "⏳", redzone: "🚨", sweat: "💓", vipdrop: "💎", linemove: "📈" };
+const ICON: Record<GameAlert["kind"], string> = { tile: "📺", score: "🔢", lead: "🔁", big: "💥", close: "🔥", cleared: "🟡", final: "🏁", player: "⭐", sub: "🪑", almost: "⏳", redzone: "🚨", sweat: "💓", vipdrop: "💎", linemove: "📈", picklive: "🟢", graded: "✅" };
 
 /** "Your player" moment: gold ring around the face, the gain, and how close to the line. */
 function PlayerToast({ t }: { t: Toast }) {

@@ -371,9 +371,9 @@ export async function checkPush(source = "cron"): Promise<{ enabled: boolean; su
       if (!snap) continue;
       const key = `${tail}:${p.id}`;
       const raw = (await redis(["HGET", LEGS, key])) as string | null;
-      let prevLeg: (Leg & { late?: boolean }) | null = null;
+      let prevLeg: (Leg & { late?: boolean; st?: string }) | null = null;
       try {
-        prevLeg = raw ? (JSON.parse(raw) as Leg & { late?: boolean }) : null;
+        prevLeg = raw ? (JSON.parse(raw) as Leg & { late?: boolean; st?: string }) : null;
       } catch {
         prevLeg = null;
       }
@@ -385,7 +385,17 @@ export async function checkPush(source = "cron"): Promise<{ enabled: boolean; su
       tileLegs.set(gkey, [...(tileLegs.get(gkey) ?? []), { name: leg.name, value: leg.value, line: leg.line, side: leg.side }]);
       const late = lateGame(p.league, snap.period, snap.state);
       out.push(...legEvents(prevLeg, leg, late, prevLeg?.late ?? false));
-      await redis(["HSET", LEGS, key, JSON.stringify({ status: leg.status, value: leg.value, line: leg.line, side: leg.side, late })]);
+      // Your pick is live: the game went from pregame to in progress since the last look. One per game.
+      if (prevLeg?.st === "pre" && snap.state === "in") {
+        const n = (row.props ?? []).filter((x) => `${x.league}/${x.gameId}` === gkey).length;
+        out.push({ kind: "picklive", key: `${gkey}:picklive`, title: "Your pick is live", body: `${snap.awayAbbr} @ ${snap.homeAbbr} just started · ${n} pick${n === 1 ? "" : "s"} in play. Tap to sweat it.`, url: gameRoute(p.league, p.gameId) });
+      }
+      // Graded: the final landed since the last look. Win / loss / push from the same ESPN final the Log grades on.
+      if (prevLeg && prevLeg.st && prevLeg.st !== "post" && snap.state === "post" && leg.final) {
+        const res = leg.status === "cleared" ? "Win" : leg.status === "missed" ? "Loss" : leg.value != null && leg.value === leg.line ? "Push" : null;
+        if (res) out.push({ kind: "graded", key: `${p.id}:graded`, title: `${res} · ${p.subject}`.slice(0, 80), body: `${p.selection ? p.selection + " " : ""}${p.line} ${p.market}${leg.value != null ? ` · finished with ${leg.value}` : ""}`.slice(0, 140), url: "/lines/portfolio" });
+      }
+      await redis(["HSET", LEGS, key, JSON.stringify({ status: leg.status, value: leg.value, line: leg.line, side: leg.side, late, st: snap.state })]);
     }
     // Last leg alive: every other leg of the parlay hit; one is still live.
     const bySlip = new Map<string, PushProp[]>();
@@ -518,7 +528,7 @@ export async function vipPush(
     if (!row.uid || !readAlertPrefs(row.prefs)[kind]) continue;
     if (!cache.has(row.uid)) cache.set(row.uid, await isVip(row.uid).catch(() => false));
     if (!cache.get(row.uid)) continue;
-    const p = build({ games: row.games ?? [] });
+    const p = build({ games: [...(row.games ?? []), ...(row.props ?? []).map((x) => ({ league: x.league, id: x.gameId }))] });
     if (!p) continue;
     const r = await sendTo(row.sub, { ...p, silent: true } as Parameters<typeof sendTo>[1]);
     await toInbox(row.endpoint, { key: p.tag, kind, title: p.title, body: p.body, url: p.url, at: Date.now(), pushed: r.ok, code: r.code }).catch(() => {});

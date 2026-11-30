@@ -125,6 +125,17 @@ export function styleAlert(a: GameAlert, scene: PushScene | null, fav: FavTeam, 
       body = "Tap for the recap.";
       big = true;
       break;
+    case "picklive":
+      emoji = "🟢";
+      title = `🟢 ${a.title}${scene ? ` · ${score(scene)}` : ""}`;
+      body = a.body;
+      break;
+    case "graded":
+      emoji = /^win/i.test(a.title) ? "✅" : /^push/i.test(a.title) ? "➖" : "❌";
+      title = `${emoji} ${a.title}`;
+      body = `${a.body}${scene ? ` · ${score(scene)}` : ""}`;
+      big = /^win/i.test(a.title);
+      break;
     case "score":
       emoji = sportEmoji(league);
       title = `${sportEmoji(league)} ${a.title}${scene ? ` · ${score(scene)}` : ""}`;

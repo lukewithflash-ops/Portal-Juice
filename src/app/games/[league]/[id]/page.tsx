@@ -8,7 +8,8 @@ import GameChatDock from "@/components/GameChatDock";
 import FollowStar from "@/components/FollowStar";
 import TopPicks from "@/components/TopPicks";
 import { getGameDetail } from "@/lib/espn";
-import { leagueById } from "@/lib/slate";
+import { leagueById, sportsDate } from "@/lib/slate";
+import LineMovePanel from "@/components/LineMovePanel";
 import { Suspense } from "react";
 import LeanPanel from "@/components/LeanPanel";
 import WhyPanel from "@/components/WhyPanel";
@@ -92,6 +93,30 @@ export default async function GamePage({ params }: { params: Promise<Params> }) 
       {game.state !== "post" ? (
         <TopPicks league={league} id={id} home={game.home.abbr} away={game.away.abbr} live={game.state === "in"} />
       ) : null}
+      {(() => {
+        const m = bundle.detail.move;
+        const pr = game.price;
+        const n = (x: string | number | null | undefined) => {
+          const v = Number(String(x ?? "").replace(/^\+/, ""));
+          return x == null || x === "" || !Number.isFinite(v) ? null : v;
+        };
+        if (!m && !pr) return null;
+        return (
+          <div className="mb-4 max-w-xl">
+            <LineMovePanel
+              g={{
+                league, id, day: game.start ? sportsDate(new Date(game.start)) : sportsDate(), state: game.state,
+                provider: m?.provider ?? pr?.provider ?? null, home: game.home.abbr, away: game.away.abbr,
+                spreadHome: m?.spreadHome ?? pr?.spreadHome ?? null, spreadHomeOpen: m?.spreadHomeOpen ?? pr?.spreadHomeOpen ?? null,
+                total: m?.total ?? pr?.total ?? null, totalOpen: m?.totalOpen ?? pr?.totalOpen ?? null,
+                homeMl: n(m?.homeMl ?? pr?.homeMl), awayMl: n(m?.awayMl ?? pr?.awayMl), homeMlOpen: n(m?.homeMlOpen), awayMlOpen: n(m?.awayMlOpen),
+                homeSpreadJuice: n(m?.homeSpreadJuice ?? pr?.homeSpreadJuice), awaySpreadJuice: n(m?.awaySpreadJuice ?? pr?.awaySpreadJuice),
+                over: n(m?.overJuice ?? pr?.overJuice), under: n(m?.underJuice ?? pr?.underJuice),
+              }}
+            />
+          </div>
+        );
+      })()}
       <GameLive
         league={league}
         id={id}

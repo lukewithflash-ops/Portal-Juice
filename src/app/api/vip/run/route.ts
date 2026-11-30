@@ -4,6 +4,7 @@ import { getSlate } from "@/lib/espn";
 import { vipPush } from "@/lib/push";
 import { isVipUid } from "@/lib/vipAccess";
 import { claimDrop, lineMoved, runVip } from "@/lib/vipStore";
+import { snapLines } from "@/lib/lineTrackStore";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -23,6 +24,8 @@ export async function GET(req: Request) {
   }
   let moves = 0;
   const slate = await getSlate().catch(() => null);
+  // Line history for sparklines and closing-line value: one hash write per run.
+  const snapped = slate ? await snapLines(slate.day, slate.games).catch(() => 0) : 0;
   const moved = new Map<string, string>();
   for (const g of slate?.games ?? []) {
     if (g.state !== "pre") continue;
@@ -36,5 +39,5 @@ export async function GET(req: Request) {
       const text = moved.get(`${hit.league}:${hit.id}`)!;
       return { title: "📈 Line moved", body: text, url: gameRoute(hit.league, hit.id), tag: `lm:${hit.league}:${hit.id}` };
     });
-  return NextResponse.json({ ran: run.ran, checked: run.checked, added: run.added.length, graded: run.graded, why: "why" in run ? run.why : undefined, drops, moved: moved.size, moves });
+  return NextResponse.json({ ran: run.ran, checked: run.checked, added: run.added.length, graded: run.graded, why: "why" in run ? run.why : undefined, drops, moved: moved.size, moves, snapped });
 }
