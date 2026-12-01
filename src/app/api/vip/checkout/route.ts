@@ -12,7 +12,8 @@ export async function POST(req: Request) {
   const u = await currentUser();
   if (!u) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!(await rateOk(`pj:vip:co:${u.id}`, 10, 3600))) return NextResponse.json({ error: "Try again later." }, { status: 429 });
-  if ((await vipState(u)).vip) return NextResponse.json({ error: "You already have VIP." }, { status: 409 });
+  const st = await vipState(u);
+  if (st.vip && st.source !== "promo") return NextResponse.json({ error: "You already have VIP." }, { status: 409 });
   const body = (await req.json().catch(() => ({}))) as { plan?: string };
   const plan: Plan = body.plan === "yearly" ? "yearly" : "monthly";
   const price = priceFor(plan)!;

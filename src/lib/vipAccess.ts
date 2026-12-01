@@ -9,7 +9,7 @@ import { stripe, stripeReady } from "@/lib/stripe";
  * There is no public way to grant it.
  */
 /** comp: lifetime VIP granted by the owner (no period end, no billing, never overwritten by Stripe/Apple). */
-export type VipSource = "stripe" | "apple" | "owner" | "comp";
+export type VipSource = "stripe" | "apple" | "owner" | "comp" | "promo";
 export type VipSub = {
   source: VipSource;
   status: string;
@@ -28,6 +28,7 @@ const K = {
   sub: (u: string) => `pj:vip:sub:${u}`,
   cust: (c: string) => `pj:vip:cust:${c}`,
   apple: (tx: string) => `pj:vip:apple:${tx}`,
+  promo: (u: string) => `pj:vip:promo:${u}`,
   wait: "pj:vip:wait",
   members: "pj:vip:members",
 };
@@ -67,14 +68,42 @@ export async function vipState(u: User | null): Promise<VipState> {
   if (isOwner(u)) return { vip: true, source: "owner", plan: null, periodEnd: null, status: "active", manage: false, earlyAccess: true };
   const s = await getVipSub(u.id);
   const vip = subActive(s);
+  if (!vip) {
+    // Referral promo credit: web-granted free days, never a purchase. A paid plan always wins.
+    const promo = await getPromoUntil(u.id);
+    if (promo) return { vip: true, source: "promo", plan: null, periodEnd: promo, status: "active", manage: false, earlyAccess: true };
+  }
   return { vip, source: s?.source ?? null, plan: s?.plan ?? null, periodEnd: s?.periodEnd ?? null, status: s?.status ?? null, manage: !!s?.customerId && s.source === "stripe", earlyAccess: vip };
 }
 
 export async function isVipUid(uid: string): Promise<boolean> {
   const s = await getVipSub(uid);
   if (subActive(s)) return true;
+  if (await getPromoUntil(uid).catch(() => null)) return true;
   const u = await getUser(uid).catch(() => null);
   return isOwner(u);
+}
+
+/** ISO end of the account's referral promo credit, or null when none is running. */
+export async function getPromoUntil(uid: string, now = Date.now()): Promise<string | null> {
+  if (!chatEnabled()) return null;
+  const raw = (await redis(["GET", K.promo(uid)])) as string | null;
+  if (!raw) return null;
+  try {
+    const j = JSON.parse(raw) as { until?: string };
+    return j.until && Date.parse(j.until) > now ? j.until : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Adds free days of VIP as a promo credit (stacks on a running credit). Separate from paid subscriptions. */
+export async function grantPromoDays(uid: string, days: number, reason: string, now = Date.now()): Promise<string> {
+  const cur = await getPromoUntil(uid, now);
+  const base = cur ? Date.parse(cur) : now;
+  const until = new Date(base + days * 86400000).toISOString();
+  await redis(["SET", K.promo(uid), JSON.stringify({ until, reason, updatedAt: new Date(now).toISOString() })]);
+  return until;
 }
 
 export async function saveVipSub(uid: string, s: Omit<VipSub, "since" | "updatedAt">): Promise<void> {
@@ -130,7 +159,7 @@ export async function dropVip(uid: string): Promise<void> {
     await stripe(`subscriptions/${s.subscriptionId}`, undefined, "DELETE").catch((e) => console.log(JSON.stringify({ event: "vip.cancel.error", error: String(e).slice(0, 200) })));
   }
   if (s?.customerId) await redis(["DEL", K.cust(s.customerId)]);
-  await redis(["DEL", K.sub(uid)]);
+  await redis(["DEL", K.sub(uid), K.promo(uid)]);
   await redis(["SREM", K.members, uid]);
   await redis(["HDEL", K.wait, `uid:${uid}`]);
 }

@@ -12,6 +12,8 @@ import PortalWipe from "@/components/PortalWipe";
 import { UndoToast } from "@/components/PickEdit";
 import { Suspense } from "react";
 import { LiveHubProvider } from "@/components/LiveHub";
+import AppStoreBanner from "@/components/AppStoreBanner";
+import { appStoreLive } from "@/lib/appStore";
 import SiteFooter from "@/components/SiteFooter";
 import SectionTabs from "@/components/SectionTabs";
 import BottomTabs from "@/components/BottomTabs";
@@ -86,6 +88,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <LazyChrome />
               </Suspense>
               <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-8 pt-4">
+                {appStoreLive() ? <AppStoreBanner /> : null}
                 <NotifyBanner />
                 <PageEnter>{children}</PageEnter>
               </main>

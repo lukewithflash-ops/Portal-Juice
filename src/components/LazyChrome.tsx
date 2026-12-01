@@ -14,6 +14,8 @@ const DeployWatch = dynamic(() => import("@/components/DeployWatch"), { ssr: fal
 const OpenBeacon = dynamic(() => import("@/components/OpenBeacon"), { ssr: false });
 const PaperworkHost = dynamic(() => import("@/components/PaperworkHost"), { ssr: false });
 const WinBurst = dynamic(() => import("@/components/WinBurst"), { ssr: false });
+const ReferralClaim = dynamic(() => import("@/components/ReferralClaim"), { ssr: false });
+const ReviewPrompt = dynamic(() => import("@/components/ReviewPrompt"), { ssr: false });
 const NativeOffline = dynamic(() => import("@/components/NativeOffline"), { ssr: false });
 
 export default function LazyChrome() {
@@ -40,6 +42,8 @@ export default function LazyChrome() {
       <QuestAgent />
       <NativeOffline />
       <WinBurst />
+      <ReferralClaim />
+      <ReviewPrompt />
       <PaperworkHost />
     </>
   );

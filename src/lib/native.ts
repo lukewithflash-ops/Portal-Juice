@@ -36,6 +36,22 @@ function call<T = unknown>(plugin: string, method: string, opts?: unknown): Prom
   }
 }
 
+/**
+ * System "rate this app" sheet (SKStoreReviewController) through the @capacitor-community/in-app-review plugin.
+ * That plugin ships only in a newer iOS build (branch native/in-app-review). Until the installed build has it this
+ * returns false and does nothing. Returns true when the request was sent (iOS decides whether to show it).
+ */
+export async function requestNativeReview(): Promise<boolean> {
+  const c = cap() as (Cap & { isPluginAvailable?: (n: string) => boolean }) | null;
+  if (!c || typeof c.isPluginAvailable !== "function" || !c.isPluginAvailable("InAppReview")) return false;
+  try {
+    await c.nativePromise!("InAppReview", "requestReview");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type HapticKind = "light" | "medium" | "success" | "warning" | "error";
 let lastBuzz = 0;
 
