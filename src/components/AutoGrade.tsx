@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { applyGrades, getPicks, replacePicks } from "@/lib/pickStore";
+import { applyGrades, flushRepairs, getPicks } from "@/lib/pickStore";
 import { migratePlus } from "@/lib/plusLegs";
 import type { PickStatus } from "@/lib/types";
 
@@ -10,9 +10,11 @@ export function AutoGrade() {
   useEffect(() => {
     let stop = false;
     async function run() {
-      // Old "X+" legs saved as whole-number pick'em overs become at-least legs; a push from that tie re-opens and re-grades below.
-      const fixed = migratePlus(getPicks());
-      if (fixed.length) replacePicks(fixed);
+      // Persist league-aware market repairs and undo PrizePicks "More 17" that were stored as 17+.
+      const cur = getPicks();
+      const plus = migratePlus(cur);
+      const byId = new Map(plus.map((p) => [p.id, p]));
+      flushRepairs(cur.map((p) => byId.get(p.id) ?? p));
       const open = getPicks().filter((p) => p.status === "open" && p.gameId && p.league);
       if (!open.length) return;
       try {

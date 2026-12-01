@@ -1,7 +1,7 @@
 import { soccerKey, soccerStat } from "@/lib/soccerScore";
 /** Match a posted prop line to a live box cell. No invented stats. */
 
-import { LEAGUE_NOT_TRACKABLE } from "@/lib/statAlias";
+import { LEAGUE_NOT_TRACKABLE, statSportOf } from "@/lib/statAlias";
 import type { LiveBox, LivePlay, LiveSnap } from "@/lib/live";
 
 import { FOOTBALL_KEYS, HOOPS_KEYS, periodMap, periodOf, periodSport, periodState, periodsFor, stripPeriod } from "@/lib/periodStats";
@@ -67,6 +67,11 @@ export const FANTASY_FOOTBALL: Term[] = [
   T(["rushingTouchdowns"], 6, true),
   T(["receivingTouchdowns"], 6, true),
   T(["fumblesLost"], -1, true),
+  // PrizePicks: 2-pt conversion = 2. ESPN's standard box often omits these; plays fill the gap.
+  T(["passingTwoPointConversions", "twoPointPass"], 2, true),
+  T(["rushingTwoPointConversions", "twoPointRush"], 2, true),
+  T(["receivingTwoPointConversions", "twoPointReceptions"], 2, true),
+  T(["twoPointConversions"], 2, true),
 ];
 /** Basketball: pts 1, reb 1.2, ast 1.5, stl 3, blk 3, TO -1. */
 export const FANTASY_HOOPS: Term[] = [
@@ -317,22 +322,46 @@ const PERIOD_LEAGUES = new Set(["nfl", "nba", "wnba", "ncaam", "ncaaw"]);
  */
 export function legStat(snap: Pick<LiveSnap, "state" | "period" | "detail" | "plays" | "byPeriod">, player: { id: string; name: string; statMap: Record<string, string> }, market: string, league: string | null | undefined): number | null {
   const code = periodOf(market);
-  if (!code) return liveStat(player.statMap, market, snap.plays, player.name);
+  if (!code) return liveStat(player.statMap, market, snap.plays, player.name, league);
   if (!league || !periodSupported(league, market) || !snap.byPeriod) return null;
   if (periodState(league, code, snap) === "pending") return null;
   const map = periodMap(league, code, snap.byPeriod, player.id, Number(snap.period ?? 4));
   return map ? sumTerms(map, marketTerms(stripPeriod(market))) : null;
 }
 
-export function liveStat(map: Record<string, string> | undefined, market: string, plays?: { text: string }[], name?: string): number | null {
+/** Successful 2-point conversions by this player in the play feed. Failed attempts are ignored. */
+export function twoPointFromPlays(plays: { text: string }[] | undefined, name?: string): number {
+  if (!plays?.length || !name) return 0;
+  const parts = name.trim().split(/\s+/);
+  if (parts.length < 2) return 0;
+  const last = parts[parts.length - 1].replace(/[^A-Za-z'-]/g, "");
+  if (last.length < 2) return 0;
+  const tag = new RegExp(`\\b${parts[0][0]}\\.\\s?${last}\\b`, "i");
+  let n = 0;
+  for (const p of plays) {
+    const t = p.text;
+    if (!/(?:two|2)[-\s]?point(?:s)?(?:\s+conversion|\s+touchdown)?/i.test(t)) continue;
+    if (/\b(fail|failed|no good|incomplete|unsuccessful|denied)\b/i.test(t)) continue;
+    if (tag.test(t)) n++;
+  }
+  return n;
+}
+
+export function liveStat(map: Record<string, string> | undefined, market: string, plays?: { text: string }[], name?: string, league?: string | null): number | null {
   // A period market never reads the full-game box.
   if (periodOf(market)) return null;
   if (map && map["s:soccer"]) return soccerStat(map, market);
   const terms = marketTerms(market);
   if (!terms.length || !map) return null;
   if (terms[0].aliases[0] === "fantasy") {
-    const hoops = "points" in map || "PTS" in map;
-    return sumTerms(map, hoops ? FANTASY_HOOPS : FANTASY_FOOTBALL);
+    const sport = statSportOf(league);
+    const football = sport === "football" || (sport !== "basketball" && !("points" in map || "PTS" in map));
+    const v = sumTerms(map, football ? FANTASY_FOOTBALL : FANTASY_HOOPS);
+    if (v == null || !football) return v;
+    const box2 = readAlias(map, ["passingTwoPointConversions", "rushingTwoPointConversions", "receivingTwoPointConversions", "twoPointConversions", "twoPointPass", "twoPointRush", "twoPointReceptions"]);
+    if (box2 != null) return v;
+    const fromPlays = twoPointFromPlays(plays, name);
+    return fromPlays ? r2(v + 2 * fromPlays) : v;
   }
   if (terms[0].max === "plays-pass") {
     const box = readAlias(map, terms[0].aliases);
@@ -411,7 +440,7 @@ export function trackProps(props: TrackProp[], snap: LiveSnap | null, league: st
     const groups = marketGroups(prop.market);
     if (line === null || line <= 0 || !groups.length) continue;
     const player = snap ? findPlayer(snap.boxes, prop.athleteId) : null;
-    const live = player ? liveStat(player.statMap, prop.market) : null;
+    const live = player ? liveStat(player.statMap, prop.market, snap?.plays, player.name, league) : null;
     const recentOk = prop.recentAvg != null && (prop.recentGames ?? 0) > 0;
     let value: number | null = null;
     let valueLabel: TrackRow["valueLabel"] = null;

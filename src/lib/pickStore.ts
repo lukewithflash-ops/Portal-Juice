@@ -2,7 +2,7 @@
 
 import { type Pick, type PickStatus } from "./types";
 import { haptic } from "./native";
-import { propMarketOf } from "./slipImport";
+import { resolveMarketForLeague } from "./slipImport";
 import { copyDupes } from "./copyGuard";
 import { coercePick } from "./pickParse";
 
@@ -15,11 +15,11 @@ let cacheRaw: string | null = null;
 let cache: Pick[] = EMPTY;
 const listeners = new Set<() => void>();
 
-/** Open legs saved with the printed stat re-read it, so a stat the reader got wrong earlier is fixed in place. */
+/** Open legs re-read the printed stat in the game's league, so a "TB" team tag is not kept as MLB total bases. */
 export function reResolve(p: Pick): Pick {
-  if (!p || p.status !== "open" || typeof p.marketRaw !== "string" || !p.marketRaw.trim()) return p;
-  const now = propMarketOf(p.marketRaw);
-  if (!now || propMarketOf(p.market ?? "") === now) return p;
+  if (!p || p.status !== "open") return p;
+  const now = resolveMarketForLeague(p.market ?? "", p.league, p.marketRaw);
+  if (!now || now === (p.market ?? "")) return p;
   return { ...p, market: now };
 }
 
@@ -62,7 +62,26 @@ export function subscribe(cb: () => void) {
 
 function write(next: Pick[]) {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  cacheRaw = window.localStorage.getItem(STORAGE_KEY);
+  cache = next;
   listeners.forEach((l) => l());
+}
+
+/** Persist in-memory repairs (league-aware market, plus-line fixes) so the next sync gets them. */
+export function flushRepairs(next: Pick[]): boolean {
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+  if (!raw) return false;
+  let stored: unknown;
+  try { stored = JSON.parse(raw); } catch { return false; }
+  if (!Array.isArray(stored)) return false;
+  const prev = new Map((stored as { id?: string; market?: string; plus?: boolean; line?: number }[]).map((r) => [r.id, r]));
+  const dirty = next.some((p) => {
+    const s0 = prev.get(p.id);
+    return !s0 || s0.market !== p.market || s0.plus !== p.plus || s0.line !== p.line;
+  });
+  if (!dirty) return false;
+  write(next);
+  return true;
 }
 
 /** Save one or more picks to the device Log (Live reads the same list). */

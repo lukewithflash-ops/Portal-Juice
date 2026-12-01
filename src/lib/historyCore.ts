@@ -40,7 +40,7 @@ export function gradedLines(g: GradeInput): HistoryLine[] {
     if (p.team !== g.home.abbr && p.team !== g.away.abbr) continue;
     const pl = all.find((x) => x.id === p.athleteId) ?? playerByName(g.boxes, p.name);
     if (!pl || pl.played === false) continue;
-    const v = liveStat(pl.statMap, p.market, g.plays, pl.name);
+    const v = liveStat(pl.statMap, p.market, g.plays, pl.name, g.league);
     if (v === null || !Number.isFinite(v)) continue;
     out.push({
       id: `${g.league}:${g.gameId}:prop:${p.athleteId}:${p.market.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,

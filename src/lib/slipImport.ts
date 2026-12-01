@@ -7,7 +7,7 @@
 import { statFromMarket, type LegInput } from "@/lib/breakdown";
 import { trackableMarket } from "@/lib/tracker";
 import { periodOf, stripPeriod, withPeriod, type PeriodCode } from "@/lib/periodStats";
-import { findStatIn, notTrackableReason, resolveStat } from "@/lib/statAlias";
+import { findStatIn, marketFitsLeague, notTrackableReason, resolveStat, statSportOf } from "@/lib/statAlias";
 import { leaguesForMarket, leaguesForSpread, teamScoreLeague } from "@/lib/teamResolve";
 
 const liveTrackable = (market: string, league?: string) => trackableMarket(market, league);
@@ -202,21 +202,39 @@ export function nameClose(a: string, b: string): boolean {
 /** Words soccer and tennis read their own way ("Shots", "Fouls"): the older reader decides those. */
 const PREFER_REGEX = new Set(["shots on goal", "personal fouls", "goals against", "tackles", "saves", "goals", "assists", "fantasy score"]);
 
-export function propMarketOf(text: string): string {
+export function propMarketOf(text: string, league?: string | null): string {
   // "Rec Yds 2Q", "2nd Quarter Receiving Yards", "1H Points": the stat, then the period it counts in.
   const code = periodOf(text);
   const base = code ? stripPeriod(text) : text;
-  const exact = resolveStat(base, { strict: true });
-  if (exact && (exact.via === "combo" || (exact.via === "alias" && !PREFER_REGEX.has(exact.label) && !/\bpasses\s+attempted\b/i.test(base)))) return withPeriod(exact.label, code);
+  const exact = resolveStat(base, { strict: true, league });
+  if (exact && marketFitsLeague(exact.label, league) && (exact.via === "combo" || (exact.via === "alias" && !PREFER_REGEX.has(exact.label) && !/\bpasses\s+attempted\b/i.test(base)))) return withPeriod(exact.label, code);
   // "Stolen Bases", "First TD Scorer": never read as a nearby stat ("total bases", "touchdowns").
-  if (notTrackableReason(base)) return "";
-  for (const [re, label] of PROP_MARKETS) if (re.test(base)) return withPeriod(label, code);
-  if (exact) return withPeriod(exact.label, code);
+  if (notTrackableReason(base, league)) return "";
+  for (const [re, label] of PROP_MARKETS) {
+    if (re.test(base) && marketFitsLeague(label, league)) return withPeriod(label, code);
+  }
+  if (exact && marketFitsLeague(exact.label, league)) return withPeriod(exact.label, code);
   // A bare "TO" right after the line ("Under 2.5 TO") is the stat itself: turnovers.
   if (/\d\s+TOs?\s*(?:[+-]\d{3,4}\s*)?$/i.test(base)) return withPeriod("turnovers", code);
-  const inLine = findStatIn(base);
-  if (inLine) return withPeriod(inLine.label, code);
+  const inLine = findStatIn(base, league);
+  if (inLine && marketFitsLeague(inLine.label, league)) return withPeriod(inLine.label, code);
   return "";
+}
+
+/**
+ * The market this leg should use in its league. Printed text (marketRaw) wins when it resolves;
+ * a baseball-only label like "total bases" on an NFL game is treated as a "TB" team-abbr misfire
+ * and recovered as fantasy score when the printed words don't name another football stat.
+ */
+export function resolveMarketForLeague(market: string, league?: string | null, marketRaw?: string | null): string {
+  const raw = (marketRaw ?? "").trim();
+  const fromRaw = raw ? propMarketOf(raw, league) : "";
+  if (fromRaw && marketFitsLeague(fromRaw, league)) return fromRaw;
+  const fromMarket = market ? propMarketOf(market, league) : "";
+  if (fromMarket && marketFitsLeague(fromMarket, league)) return fromMarket;
+  const cur = (fromRaw || fromMarket || market || "").trim().toLowerCase();
+  if (league && statSportOf(league) === "football" && cur === "total bases") return "fantasy score";
+  return fromMarket || market;
 }
 
 const clean = (s: string) => s.replace(/[^A-Za-z0-9 .'&@-]/g, " ").replace(/\s+/g, " ").trim();
@@ -636,7 +654,7 @@ export function matchRow(row: SlipRow, games: SlateGame[], player: FoundPlayer |
   const pool = byLeague(row, games);
   const sport = rowSport(row);
   if (row.kind === "prop") {
-    const known = propMarketOf(row.market);
+    const known = propMarketOf(row.market, row.league);
     if (known) row = { ...row, market: known, period: periodOf(known) };
     // Tennis: the players are the two sides of the match.
     const tennisAll = sport === "tennis" || (!player && row.league == null) ? tennisGames(row.subject, games) : [];
@@ -658,6 +676,8 @@ export function matchRow(row: SlipRow, games: SlateGame[], player: FoundPlayer |
     const cands = games.filter((x) => sameLeague(x) && player.teamId && (x.home.id === player.teamId || x.away.id === player.teamId));
     const g = pickGame(cands, row, now);
     if (!g) return { row, leg: null, game: null, manual: true, issue: `${player.name}’s team has no game in the window. Match it below, or save it as a manual leg.`, options: gameOptions({ ...row, league: row.league ?? player.league }, games, now) };
+    const market = resolveMarketForLeague(row.market, g.league, row.marketRaw);
+    if (market !== row.market) row = { ...row, market, period: periodOf(market) };
     const stat = statFromMarket(g.league, row.market);
     const leg: LegInput = {
       league: g.league,
@@ -892,7 +912,7 @@ export function markNote(result: "win" | "loss" | "push" | null, mark: "win" | "
  * Check the leg against the slip's own text lines near the player: when those lines name exactly one
  * different stat, the printed text wins.
  */
-export function statFromNearbyText(lines: string[], subject: string, modelMarket: string): string | null {
+export function statFromNearbyText(lines: string[], subject: string, modelMarket: string, league?: string | null): string | null {
   const last = subject.trim().split(/\s+/).pop()?.replace(/[^A-Za-z'-]/g, "").toLowerCase();
   if (!last || last.length < 3) return null;
   const found = new Set<string>();
@@ -902,11 +922,14 @@ export function statFromNearbyText(lines: string[], subject: string, modelMarket
       if (j > i && /^[A-Z][a-z]+\.?\s+[A-Z][a-z]+/.test(lines[j]) && !/\d/.test(lines[j]) && !lines[j].toLowerCase().includes(last)) break;
       // Matchup rows ("TOR @ MIN") and clocks are not stats.
       if (/\b[A-Z]{2,4}\s*(?:@|vs\.?)\s*[A-Z]{2,4}\b/.test(lines[j]) || /\b\d{1,2}:\d{2}\b/.test(lines[j])) continue;
-      const m = propMarketOf(lines[j]);
-      if (m) found.add(m);
+      const m = propMarketOf(lines[j], league);
+      if (m && marketFitsLeague(m, league)) found.add(m);
     }
   });
   if (found.size !== 1) return null;
   const only = [...found][0];
-  return only !== modelMarket ? only : null;
+  if (only === modelMarket) return null;
+  // A already-valid reading must not be overwritten by a nearby team abbreviation.
+  if (modelMarket && marketFitsLeague(modelMarket, league) && !marketFitsLeague(only, league)) return null;
+  return only;
 }

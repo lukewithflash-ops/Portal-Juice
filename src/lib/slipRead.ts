@@ -519,14 +519,14 @@ async function readOnce(dataUrl: string, auth: string, model: string, timeout: n
       const kind = kind0 && isWinnerMarket(String(l.market ?? "")) ? "moneyline" : kind0;
       if (!subject || !kind) continue;
       const printed = String(l.market ?? "").trim();
-      let market = kind === "prop" ? propMarketOf(printed) || printed.toLowerCase().slice(0, 40) : kind;
-      let marketRaw = kind === "prop" ? printed.slice(0, 60) : undefined;
+      const lg0 = leagueId(l.league);
+      let market = kind === "prop" ? propMarketOf(printed, lg0) || printed.toLowerCase().slice(0, 40) : kind;
+      const marketRaw = kind === "prop" ? printed.slice(0, 60) : undefined;
       if (kind === "prop") {
-        const fromText = statFromNearbyText(lines, subject, market);
+        const fromText = statFromNearbyText(lines, subject, market, lg0);
         if (fromText) {
           console.log(JSON.stringify({ event: "slip.stat-reread", subject, model: printed, fixed: fromText }));
           market = fromText;
-          marketRaw = fromText;
         }
       }
       const side = String(l.side ?? "").toLowerCase();
@@ -535,7 +535,6 @@ async function readOnce(dataUrl: string, auth: string, model: string, timeout: n
       const plus = kind === "prop" || kind === "total" ? plusLine(typeof l.line_text === "string" ? l.line_text : null) : null;
       let line = kind === "moneyline" ? null : plus ?? num(l.line);
       let sideFix: "Over" | null = plus != null ? "Over" : null;
-      const lg0 = leagueId(l.league);
       // Out of range for the stat (a jersey number, odds, a count): re-read it from the slip text, else matchRows flags it.
       if (kind === "prop" && line != null && !lineOk(lg0, market, line)) {
         const again = rereadLine(text, subject, lg0, market) ?? (typeof l.line_text === "string" ? rereadLine(subject + "\n" + l.line_text, subject, lg0, market) : null);

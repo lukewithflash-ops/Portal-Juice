@@ -39,14 +39,24 @@ export function asPlus<T extends { line: number }>(p: T, atLeast: number): T & {
  * Pick'em props have no whole-number pushes, so those become at-least legs, and a push from that tie re-opens to re-grade.
  * Legs where you chose plain "Over" in Edit (plus === false) are left alone.
  */
+const PRIZEPICKS = /prize\s*picks|power\s*play/i;
+const printedPlus = (p: LoggedPick) => /(?:^|[^\d.+-])\d{1,3}\s?\+(?![\d])/.test(p.marketRaw ?? "");
+
 export function migratePlus(picks: LoggedPick[]): LoggedPick[] {
   const out: LoggedPick[] = [];
   for (const p of picks) {
+    // PrizePicks "More 17" is Over 17 (exact 17 is a push), not 17+. Undo legs that were
+    // flipped just because the book is a pick'em app and the line was a whole number.
+    if (p.plus && PRIZEPICKS.test(p.book ?? "") && !printedPlus(p) && p.selection !== "Under") {
+      const n = atLeastOf(p);
+      if (n != null) out.push({ ...p, plus: false, line: n, selection: p.selection ?? "Over" });
+      continue;
+    }
     if (p.plus !== undefined) continue;
     if (!p.market || TEAM.test(p.market) || p.selection === "Under") continue;
-    // Pick'em apps by name; a slip whose app wasn't read ("Slip") only when it already shows that exact-number push.
-    const unknownBook = !p.book || /^slip$/i.test(p.book.trim());
-    if (!(p.line > 0) || !Number.isInteger(p.line) || !(isPickem(p.book) || (unknownBook && p.status === "push"))) continue;
+    // Only convert when the printed text itself is "X+" on a pick'em slip. PrizePicks
+    // More/Less on a whole number is a plain over, not an at-least leg.
+    if (!(p.line > 0) || !Number.isInteger(p.line) || !printedPlus(p) || !isPickem(p.book)) continue;
     const next = asPlus(p, p.line);
     out.push(p.status === "push" ? { ...next, status: "open" } : next);
   }

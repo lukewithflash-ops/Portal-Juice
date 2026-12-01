@@ -241,6 +241,47 @@ export const statSports = (label: string): StatSport[] => RAW[label]?.sports ?? 
 const SPORT_OF: Record<string, StatSport> = { nba: "basketball", wnba: "basketball", ncaam: "basketball", ncaaw: "basketball", nfl: "football", ncaaf: "football", mlb: "baseball", nhl: "hockey" };
 export const statSportOf = (league?: string | null): StatSport | null => (league ? SPORT_OF[league] ?? null : null);
 
+/** True when this canonical market belongs in the league, or the market is not a known single-sport label. */
+export function marketFitsLeague(market: string, league?: string | null): boolean {
+  const sport = statSportOf(league);
+  if (!sport) return true;
+  const label = market.trim().toLowerCase();
+  if (!label) return true;
+  const sports = statSports(label);
+  if (!sports.length) return true;
+  return sports.includes(sport);
+}
+
+/**
+ * Short aliases that are also team abbreviations ("TB" Tampa Bay = total bases, "MIN" = minutes, "STL" = steals).
+ * Bare "TB" is a fine MLB market; the same letters in "TB RB" or "CAR @ TB" are the team, not the stat.
+ * Real words ("total bases", "minutes", "steals") always pass.
+ */
+const TEAM_ABBR_WORDS: Record<string, RegExp> = {
+  tb: /\bbases\b|\btbs\b/i,
+  min: /\bmin(?:ute)?s?\b/i,
+  stl: /\bsteals?\b|\bstls?\b/i,
+  car: /\bcarries\b|\bcarry\b/i,
+};
+
+function lookupStat(k: string, sport: StatSport | null, raw: string): Entry | null {
+  const hit = INDEX.get(k);
+  if (!hit) return null;
+  if (sport && !hit.sports.includes(sport)) return null;
+  const words = TEAM_ABBR_WORDS[k];
+  if (words && !words.test(raw)) {
+    // "24 car" is carries; "CAR @ TB" or "TB RB" is a team/position line, not a stat.
+    const sig = raw
+      .toLowerCase()
+      .replace(/[+-]\d{3,4}\b/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .split(/\s+/)
+      .filter((w) => w && !/^[\d.]+$/.test(w) && !FILLER.has(w) && !/^(vs|v|at)$/.test(w));
+    if (sig.some((w) => w !== k && statKey(w, false) !== k)) return null;
+  }
+  return hit;
+}
+
 /** Sport-specific readings of the same words ("Points" in hockey, "Blocks" in hockey). */
 function forSport(label: string, sport: StatSport | null): string {
   if (sport === "hockey" && label === "points") return "hockey points";
@@ -306,7 +347,7 @@ export function resolveStat(text: string, opts: { league?: string | null; strict
   if (!raw) return null;
   const k = statKey(raw, strict);
   if (!k) return null;
-  const hit = INDEX.get(k);
+  const hit = lookupStat(k, sport, raw);
   if (hit) return { label: forSport(hit.label, sport), confidence: 1, via: "alias" };
   const combo = /\+|&|\band\b|\//i.test(raw) ? comboOf(raw, sport) : null;
   if (combo) return { label: combo, confidence: 0.95, via: "combo" };
@@ -315,6 +356,7 @@ export function resolveStat(text: string, opts: { league?: string | null; strict
   if (compact.length < 4) return null;
   let best: { label: string; score: number } | null = null;
   for (const [key, e] of INDEX) {
+    if (sport && !e.sports.includes(sport)) continue;
     const c = key.replace(/\s+/g, "");
     if (Math.abs(c.length - compact.length) > 3) continue;
     const score = 1 - lev(c, compact) / Math.max(c.length, compact.length);
@@ -338,7 +380,7 @@ export function resolveStat(text: string, opts: { league?: string | null; strict
     return w;
   });
   if (fixed) {
-    const h = INDEX.get(statKey(mended.join(" "), strict));
+    const h = lookupStat(statKey(mended.join(" "), strict), sport, raw);
     if (h) return { label: forSport(h.label, sport), confidence: Math.round(worst * 100) / 100, via: "fuzzy" };
   }
   return null;
@@ -346,6 +388,7 @@ export function resolveStat(text: string, opts: { league?: string | null; strict
 
 /** Scans a longer line ("Anthony Edwards Over 11.5 2-pt att -120") for the longest stat phrase in it. */
 export function findStatIn(line: string, league?: string | null): Resolved | null {
+  const sport = statSportOf(league);
   const words = line.replace(/[+-]\d{3,4}\b/g, " ").split(/\s+/).filter(Boolean);
   for (let len = Math.min(7, words.length); len >= 1; len--) {
     for (let i = words.length - len; i >= 0; i--) {
@@ -353,8 +396,8 @@ export function findStatIn(line: string, league?: string | null): Resolved | nul
       if (/^[\d.]+$/.test(w)) continue;
       const k = statKey(w, false);
       if (!k) continue;
-      const hit = INDEX.get(k);
-      if (hit && (len > 1 || k.length > 1)) return { label: forSport(hit.label, statSportOf(league)), confidence: 1, via: "alias" };
+      const hit = lookupStat(k, sport, line);
+      if (hit && (len > 1 || k.length > 1)) return { label: forSport(hit.label, sport), confidence: 1, via: "alias" };
     }
   }
   return null;
