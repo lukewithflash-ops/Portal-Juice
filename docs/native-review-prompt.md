@@ -20,7 +20,8 @@ App Store submission. Do that only after 1.0.2 is live and Luke says go.
 1. Merge `native/in-app-review` into main (web already handles the plugin being present).
 2. The TestFlight workflow runs `npx cap sync ios`, which regenerates `ios/App/Podfile` and adds the pod
    `CapacitorCommunityInAppReview`. On a Mac, run `npx cap sync ios` and commit the Podfile / Podfile.lock if you do it by hand.
-3. Run "iOS TestFlight" (bump the build number), test on a device: log a pick, let it grade a win (or open the app 3 times),
-   confirm the system sheet appears (Release/TestFlight builds show it; Debug builds always do, TestFlight builds never
-   show the real rating sheet, so check it with a debug/dev build).
+3. Run "iOS TestFlight" (bump the build number; the build number is the workflow run number). It uploads to TestFlight only.
+   How the sheet behaves: Debug builds always show it, TestFlight builds never show it (the call is a silent no-op there),
+   and App Store builds are throttled by iOS (at most 3 times per 365 days, and iOS may skip it). So check the plumbing in a
+   Debug build from Xcode; a TestFlight build only proves the plugin is linked (window.Capacitor.isPluginAvailable("InAppReview")).
 4. Submit the new build only with Luke's explicit "submit".
