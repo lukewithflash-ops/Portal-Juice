@@ -300,7 +300,8 @@ export async function dkSplits(lg: string, fresh = false): Promise<{ at: string;
     const res = await fetch(`${DK_SPLITS_URL}?tb_eg=${DK_EG[id]}&tb_edate=n7days&tb_emt=0`, { cache: "no-store", headers: { "user-agent": "Mozilla/5.0 (PortalJuice)" }, signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return null;
     const out = { at: new Date().toISOString(), events: parseDkSplits(await res.text()) };
-    if (chatEnabled()) await redis(["SET", K.splits(id), JSON.stringify(out), "EX", 300]).catch(() => {});
+    // Don't pin empty parses for a full TTL — a truncated or rate-limited page would hide bars for 5 minutes.
+    if (chatEnabled()) await redis(["SET", K.splits(id), JSON.stringify(out), "EX", out.events.length ? 300 : 45]).catch(() => {});
     return out;
   } catch {
     return null;
@@ -382,16 +383,15 @@ export async function publicSplitsBoard(): Promise<SplitsBoard> {
   const leagues: SplitsBoard["leagues"] = {};
   let at: string | null = null;
   if (!dkSplitsOn()) return { at: null, leagues };
-  await Promise.all(
-    Object.keys(DK_EG).map(async (lg) => {
-      const sp = await dkSplits(lg).catch(() => null);
-      if (!sp) return;
-      const events = sp.events.map(liteEvent).filter((e): e is NonNullable<typeof e> => !!e);
-      if (!events.length) return;
-      leagues[lg] = { at: sp.at, events };
-      if (!at || sp.at > at) at = sp.at;
-    })
-  );
+  // Sequential so one request does not stamp empty caches from rate-limited parallel DK fetches.
+  for (const lg of Object.keys(DK_EG)) {
+    const sp = await dkSplits(lg).catch(() => null);
+    if (!sp) continue;
+    const events = sp.events.map(liteEvent).filter((e): e is NonNullable<typeof e> => !!e);
+    if (!events.length) continue;
+    leagues[lg] = { at: sp.at, events };
+    if (!at || sp.at > at) at = sp.at;
+  }
   return { at, leagues };
 }
 
