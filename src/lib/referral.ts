@@ -59,3 +59,10 @@ export async function claimReferral(u: User, rawCode: unknown): Promise<ClaimRes
   await grantPromoDays(referrerId!, REF_DAYS, `referral:${u.id}`);
   return { ok: true, credited: true };
 }
+
+/** Account deleted: remove its invite code, invite counters and claim record. Promo credit goes with dropVip. */
+export async function dropReferral(uid: string): Promise<void> {
+  const code = (await redis(["GET", K.of(uid)])) as string | null;
+  if (code) await redis(["DEL", K.code(code)]);
+  await redis(["DEL", K.of(uid), K.credits(uid), K.invited(uid), K.claimed(uid)]);
+}

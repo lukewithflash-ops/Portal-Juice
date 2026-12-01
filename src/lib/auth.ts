@@ -232,6 +232,7 @@ export async function deleteAccount(u: User): Promise<void> {
   await dropCoins(u.id).catch(() => {});
   await revokeWidgetToken(u.id).catch(() => {});
   await dropVip(u.id).catch(() => {});
+  await (await import("@/lib/referral")).dropReferral(u.id).catch(() => {});
   await redis(["DEL", K.userSess(u.id), K.user(u.id), `pj:sync:${u.id}`]);
 }
 
