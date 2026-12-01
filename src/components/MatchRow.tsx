@@ -3,6 +3,7 @@ import Link from "next/link";
 import WinBar from "@/components/WinBar";
 import { OddsText } from "@/components/Prefs";
 import { pointText, type Entrant, type Match } from "@/lib/sports";
+import SplitBars, { useGameSplit } from "@/components/SplitBars";
 
 function Who({ e, big }: { e: Entrant; big?: boolean }) {
   return (
@@ -36,6 +37,7 @@ function Score({ e, m }: { e: Entrant; m: Match }) {
 /** One head-to-head row: soccer, tennis, MMA, basketball. */
 export default function MatchRow({ m, href }: { m: Match; href: string | null }) {
   const time = m.state === "pre" ? new Date(m.start).toLocaleString("en-US", { timeZone: "America/Los_Angeles", weekday: "short", hour: "numeric", minute: "2-digit" }) + " PT" : null;
+  const split = useGameSplit(m.league, { homeAbbr: m.home.short, awayAbbr: m.away.short, homeName: m.home.name, awayName: m.away.name });
   return (
     <article className="foil-tile relative p-4">
       {href ? <Link href={href} aria-label={`${m.away.name} vs ${m.home.name}`} className="absolute inset-0 z-0 rounded-2xl" /> : null}
@@ -65,6 +67,7 @@ export default function MatchRow({ m, href }: { m: Match; href: string | null })
           <span className="ml-1 uppercase tracking-wider text-zinc-500">{m.price.provider}</span>
         </p>
       ) : null}
+      <SplitBars split={split} />
     </article>
   );
 }

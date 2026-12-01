@@ -12,6 +12,7 @@ import GolfBoardView from "@/components/GolfBoardView";
 import { SPORT_LEAGUES, todayOnly, type SportSlate } from "@/lib/sports";
 import { useRouter } from "next/navigation";
 import GameTile, { type MoveFlag } from "@/components/GameTile";
+import { SplitsProvider } from "@/components/SplitBars";
 import { usePrefs } from "@/components/Prefs";
 import { LEAGUES, POPULAR_SIGNAL, applyScore, rankGames, type Game, type LeagueId, type ScoreRow } from "@/lib/slate";
 import { POLL_ERROR_MS, usePoll } from "@/components/usePoll";
@@ -165,6 +166,7 @@ export default function GamesBoard({
     ago === null ? "Updated" : ago < 5 ? "Updated just now" : ago < 60 ? `Updated ${ago} sec ago` : `Updated ${Math.floor(ago / 60)} min ago`;
 
   return (
+    <SplitsProvider>
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-xs text-zinc-500">
@@ -268,6 +270,7 @@ export default function GamesBoard({
       </>
       )}
     </div>
+    </SplitsProvider>
   );
 }
 

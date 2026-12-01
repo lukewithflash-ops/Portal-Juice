@@ -34,19 +34,28 @@ assert.equal(o.otot, 231.5);
 assert.equal(o.mla, -180);
 assert.equal(parseDkOdds({ items: [{ provider: { id: "58", name: "ESPN BET" } }] }), null, "only DraftKings");
 
-// DK Network splits HTML
-const fx = "scripts/fixtures/dk-splits.html";
-if (existsSync(fx)) {
-  const ev = parseDkSplits(readFileSync(fx, "utf8"));
-  assert.ok(ev.length > 0);
-  const e = ev[0];
-  assert.ok(e.homeAbbr && e.awayAbbr);
-  assert.ok(e.markets.length >= 3, "moneyline, spread, total");
+// DK Network splits HTML — older flex-1 markup and the 2026 orange-label markup
+function checkSplits(path: string, expectCollege = false) {
+  assert.ok(existsSync(path), path);
+  const ev = parseDkSplits(readFileSync(path, "utf8"));
+  assert.ok(ev.length > 0, path + " events");
+  const withMk = ev.filter((e) => e.markets.length >= 2);
+  assert.ok(withMk.length > 0, path + " has markets");
+  const e = withMk[0];
+  if (!expectCollege) assert.ok(e.homeAbbr && e.awayAbbr, path + " logos");
+  assert.ok(e.id && e.markets.length >= 3, path + " moneyline, spread, total");
   for (const m of e.markets) for (const r of m.rows) assert.ok(r.bets >= 0 && r.bets <= 100 && r.handle >= 0 && r.handle <= 100);
-  console.log("dk splits:", e.title, JSON.stringify(e.markets[1]));
+  const now = new Date("2026-11-30T20:00:00Z");
+  for (const x of withMk) assert.ok(dkWhen(x.when, now), path + " dkWhen " + x.when);
+  console.log("dk splits:", path, e.title, JSON.stringify(e.markets[0]));
 }
+checkSplits("scripts/fixtures/dk-splits-legacy.html");
+checkSplits("scripts/fixtures/dk-splits.html");
+const college = parseDkSplits(readFileSync("scripts/fixtures/dk-splits.html", "utf8")).find((e) => e.title.includes("Jacksonville State"));
+assert.ok(college && college.markets.length >= 3 && college.id, "NCAAF without tb-se-title-new");
 // money lean
 assert.equal(dkWhen("10/25, 08:22PM", new Date("2026-10-25T12:00:00Z")), "2026-10-26T00:22:00.000Z", "EDT");
+assert.equal(dkWhen("Mon 11/30 · 8:15 PM ET", new Date("2026-11-30T12:00:00Z")), "2026-12-01T01:15:00.000Z", "new ET stamp");
 assert.equal(dkWhen("12/01, 01:00PM", new Date("2026-11-25T12:00:00Z")), "2026-12-01T18:00:00.000Z", "EST");
 assert.equal(dkWhen("01/03, 01:00PM", new Date("2026-12-25T12:00:00Z")), "2027-01-03T18:00:00.000Z", "year rollover");
 const mev = { id: "1", lg: "nfl", title: "KC Chiefs @ SEA Seahawks", away: "KC Chiefs", home: "SEA Seahawks", awayAbbr: "KC", homeAbbr: "SEA", start: "2026-10-26T00:20:00.000Z", snaps: [

@@ -27,6 +27,8 @@ import {
   type TdSeason,
   type TeamSummary,
 } from "@/lib/teamDataCore";
+import { liteEvent, matchSplitEvent, splitsLeague, type SplitsBoard } from "@/lib/splitView";
+import { parseSportScoreboard, SPORT_LEAGUES } from "@/lib/sports";
 
 /**
  * VIP Data store (Upstash):
@@ -279,21 +281,26 @@ export async function defaultSeason(lg: string): Promise<string | null> {
 
 /* ---------- Today: matchups, line movement, DraftKings public splits ---------- */
 
-const DK_EG: Record<string, string> = { nfl: "88808", nba: "42648", nhl: "42133", mlb: "84240", ncaaf: "87637" };
+const DK_EG: Record<string, string> = { nfl: "88808", nba: "42648", nhl: "42133", mlb: "84240", ncaaf: "87637", ncaab: "92483" };
+export function dkSplitsLeague(lg: string): string | null {
+  const id = splitsLeague(lg);
+  return DK_EG[id] ? id : null;
+}
 export const DK_SPLITS_URL = "https://dknetwork.draftkings.com/draftkings-sportsbook-betting-splits/";
 export function dkSplitsOn(): boolean {
   return (process.env.DK_SPLITS ?? "on").toLowerCase() !== "off";
 }
 
 export async function dkSplits(lg: string, fresh = false): Promise<{ at: string; events: DkSplitEvent[] } | null> {
-  if (!dkSplitsOn() || !DK_EG[lg]) return null;
-  const cached = !fresh && chatEnabled() ? ((await redis(["GET", K.splits(lg)]).catch(() => null)) as string | null) : null;
+  const id = dkSplitsLeague(lg);
+  if (!dkSplitsOn() || !id) return null;
+  const cached = !fresh && chatEnabled() ? ((await redis(["GET", K.splits(id)]).catch(() => null)) as string | null) : null;
   if (cached) return JSON.parse(cached);
   try {
-    const res = await fetch(`${DK_SPLITS_URL}?tb_eg=${DK_EG[lg]}&tb_edate=n7days&tb_emt=0`, { cache: "no-store", headers: { "user-agent": "Mozilla/5.0 (PortalJuice)" }, signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(`${DK_SPLITS_URL}?tb_eg=${DK_EG[id]}&tb_edate=n7days&tb_emt=0`, { cache: "no-store", headers: { "user-agent": "Mozilla/5.0 (PortalJuice)" }, signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return null;
     const out = { at: new Date().toISOString(), events: parseDkSplits(await res.text()) };
-    if (chatEnabled()) await redis(["SET", K.splits(lg), JSON.stringify(out), "EX", 300]).catch(() => {});
+    if (chatEnabled()) await redis(["SET", K.splits(id), JSON.stringify(out), "EX", 300]).catch(() => {});
     return out;
   } catch {
     return null;
@@ -308,7 +315,6 @@ async function liveLine(c: TdLeagueCfg, id: string): Promise<{ at: string; line:
   return out;
 }
 
-const nick = (s: string) => s.trim().split(/\s+/).pop()!.toLowerCase();
 
 export type Matchup = {
   id: string;
@@ -321,27 +327,27 @@ export type Matchup = {
   splits: DkSplitEvent | null;
 };
 
+type DayGame = { id: string; start: string; state: string; away: { abbr: string; name: string; logo: string | null }; home: { abbr: string; name: string; logo: string | null } };
+
 export async function todayMatchups(lg: string, season: string): Promise<{ games: Matchup[]; splitsAt: string | null }> {
   const c = tdLeague(lg);
-  if (!c) return { games: [], splitsAt: null };
+  if (!c && !dkSplitsLeague(lg)) return { games: [], splitsAt: null };
   const slate = await getSlate().catch(() => null);
-  const gs = (slate?.games ?? []).filter((g) => g.league === lg).slice(0, 16);
+  let gs: DayGame[] = (slate?.games ?? []).filter((g) => g.league === lg).map((g) => ({ id: g.id, start: g.start, state: g.state, away: { abbr: g.away.abbr, name: g.away.name, logo: g.away.logo }, home: { abbr: g.home.abbr, name: g.home.name, logo: g.home.logo } }));
+  if (!gs.length && (lg === "ncaab" || lg === "ncaam")) gs = await ncaabToday().catch(() => []);
   const sp = await dkSplits(lg);
-  const now = Date.now();
   const games = await Promise.all(
     gs.map(async (g): Promise<Matchup> => {
-      const [hs, as, ln] = await Promise.all([teamOut(lg, season, g.home.abbr), teamOut(lg, season, g.away.abbr), liveLine(c, g.id)]);
+      const [hs, as, ln] = c
+        ? await Promise.all([teamOut(lg, season, g.home.abbr), teamOut(lg, season, g.away.abbr), liveLine(c, g.id)])
+        : [null, null, { at: new Date().toISOString(), line: null as DkLine | null }];
       const rest = (t: TeamOut | null) => {
         const last = t?.recent?.[0]?.d;
         if (!last) return null;
         const day = (iso: string) => Date.parse(new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }) + "T00:00:00Z") / 86400000;
         return Math.round(day(g.start) - day(last));
       };
-      const ev =
-        sp?.events.find((e) => (e.homeAbbr === g.home.abbr && e.awayAbbr === g.away.abbr)) ??
-        sp?.events.find((e) => nick(e.home) === nick(g.home.name) && nick(e.away) === nick(g.away.name)) ??
-        null;
-      void now;
+      const ev = matchSplitEvent(sp?.events ?? [], { homeAbbr: g.home.abbr, awayAbbr: g.away.abbr, homeName: g.home.name, awayName: g.away.name });
       return {
         id: g.id,
         start: g.start,
@@ -355,6 +361,38 @@ export async function todayMatchups(lg: string, season: string): Promise<{ games
     })
   );
   return { games, splitsAt: sp?.at ?? null };
+}
+
+async function ncaabToday(): Promise<DayGame[]> {
+  const league = SPORT_LEAGUES.find((l) => l.id === "ncaam");
+  if (!league) return [];
+  const data = await getJson(`https://site.api.espn.com/apis/site/v2/sports/${league.path}/scoreboard?limit=100`);
+  const { matches } = parseSportScoreboard(league, data, Date.now(), { all: true });
+  return matches.map((m) => ({
+    id: m.id,
+    start: m.start,
+    state: m.state,
+    away: { abbr: m.away.short, name: m.away.name, logo: m.away.logo },
+    home: { abbr: m.home.short, name: m.home.name, logo: m.home.logo },
+  }));
+}
+
+/** Public payload for /api/splits: compact, usable markets only. Empty leagues are omitted. */
+export async function publicSplitsBoard(): Promise<SplitsBoard> {
+  const leagues: SplitsBoard["leagues"] = {};
+  let at: string | null = null;
+  if (!dkSplitsOn()) return { at: null, leagues };
+  await Promise.all(
+    Object.keys(DK_EG).map(async (lg) => {
+      const sp = await dkSplits(lg).catch(() => null);
+      if (!sp) return;
+      const events = sp.events.map(liteEvent).filter((e): e is NonNullable<typeof e> => !!e);
+      if (!events.length) return;
+      leagues[lg] = { at: sp.at, events };
+      if (!at || sp.at > at) at = sp.at;
+    })
+  );
+  return { at, leagues };
 }
 
 /* ---------- Money lean snapshots ---------- */

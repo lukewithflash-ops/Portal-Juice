@@ -5,6 +5,7 @@
  */
 import type { GameResearch, LegInput } from "@/lib/breakdown";
 import { restStr } from "@/lib/cheatSheetFormat";
+import { matchSplitEvent } from "@/lib/splitView";
 import { sideTeam, type DkSplitEvent, type DkSplitRow, type TeamGame, type TeamSummary } from "@/lib/teamDataCore";
 
 export type InjuryIn = { team: string; name: string; status: string };
@@ -30,14 +31,9 @@ export function whyInjuries(inj: InjuryIn[], leaders: { team: string; name: stri
     .sort((a, b) => Number(b.key) - Number(a.key) || rank[a.level] - rank[b.level]);
 }
 
-/** Match a DK Network splits event to an ESPN game by abbreviation, then by nickname. */
+/** Match a DK Network splits event to an ESPN game by abbreviation, then by name (college), then a unique nickname. */
 export function findSplits(events: DkSplitEvent[], g: { homeAbbr: string; awayAbbr: string; homeName: string; awayName: string }): DkSplitEvent | null {
-  const nick = (s: string) => s.trim().split(/\s+/).pop()!.toLowerCase();
-  return (
-    events.find((e) => e.homeAbbr === g.homeAbbr && e.awayAbbr === g.awayAbbr) ??
-    events.find((e) => nick(e.home) === nick(g.homeName) && nick(e.away) === nick(g.awayName)) ??
-    null
-  );
+  return matchSplitEvent(events, g);
 }
 
 export type MarketKind = "spread" | "total" | "moneyline";

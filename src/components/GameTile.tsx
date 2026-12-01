@@ -12,6 +12,7 @@ import { TAGLINE } from "@/lib/site";
 import type { Game, Price } from "@/lib/slate";
 import WinBar from "@/components/WinBar";
 import { winPct } from "@/lib/winPct";
+import SplitBars, { useGameSplit } from "@/components/SplitBars";
 
 export type MoveFlag = {
   total?: { from: number; to: number };
@@ -143,6 +144,7 @@ export default function GameTile({
   const moved = !!(move && (move.total || move.spread));
   const showScore = game.state === "in" || game.state === "post";
   const [picksOpen, setPicksOpen] = useState(false);
+  const split = useGameSplit(game.league, { homeAbbr: game.home.abbr, awayAbbr: game.away.abbr, homeName: game.home.name, awayName: game.away.name });
   return (
     <article
       className={`foil-tile relative p-4 ${moved ? "line-moved neutral" : ""}`}
@@ -205,6 +207,8 @@ export default function GameTile({
       {game.broadcasts.length > 0 && (
         <p className="mt-1 truncate text-[11px] text-zinc-500">{game.broadcasts.join(" · ")}</p>
       )}
+
+      <SplitBars split={split} />
 
       {rich &&
         (game.price ? (

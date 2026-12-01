@@ -13,6 +13,7 @@ import LineMovePanel from "@/components/LineMovePanel";
 import { Suspense } from "react";
 import LeanPanel from "@/components/LeanPanel";
 import WhyPanel from "@/components/WhyPanel";
+import { GamePageSplits } from "@/components/SplitBars";
 import WinBar from "@/components/WinBar";
 import { winPct } from "@/lib/winPct";
 
@@ -82,11 +83,13 @@ export default async function GamePage({ params }: { params: Promise<Params> }) 
           <Suspense fallback={<p className="foil-tile mt-4 p-4 text-sm text-zinc-400">Reading the numbers…</p>}>
             <LeanPanel league={league} id={id} />
           </Suspense>
+          <GamePageSplits league={league} home={game.home} away={game.away} />
           <WhyPanel league={league} id={id} />
         </div>
       ) : null}
       {game.state !== "pre" ? (
         <div className="mb-4 max-w-xl">
+          <GamePageSplits league={league} home={game.home} away={game.away} />
           <WhyPanel league={league} id={id} />
         </div>
       ) : null}

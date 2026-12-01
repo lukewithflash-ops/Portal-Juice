@@ -381,12 +381,35 @@ export type DkSplitEvent = { id: string | null; title: string; away: string; hom
 
 const strip = (s: string) => s.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#0?38;/g, "&").replace(/\s+/g, " ").trim();
 
+/** Handle % and bets % from one side row. Supports the 2026 DK Network columns and the older flex-1 markup. */
+export function rowPercents(html: string): { handle: number; bets: number } | null {
+  const ok = (n: number) => n >= 0 && n <= 100;
+  const cols = [...html.matchAll(/<div>\s*(\d{1,3})%\s*<div class="tb-progress/g)].map((x) => Number(x[1])).filter(ok);
+  if (cols.length >= 2) return { handle: cols[0], bets: cols[1] };
+  const flex = [...html.matchAll(/<div class="flex-1">\s*(\d{1,3})%/g)].map((x) => Number(x[1])).filter(ok);
+  if (flex.length >= 2) return { handle: flex[0], bets: flex[1] };
+  const widths = [...html.matchAll(/style="width:\s*(\d{1,3})%"/g)].map((x) => Number(x[1])).filter(ok);
+  if (widths.length >= 2) return { handle: widths[0], bets: widths[1] };
+  return null;
+}
+
+function parseRows(chunk: string): DkSplitRow[] {
+  const rows: DkSplitRow[] = [];
+  for (const r of chunk.split(/class="tb-sodd/).slice(1)) {
+    const side = strip((r.match(/tb-slipline[^>]*>([\s\S]*?)<\/div>/) ?? [])[1] ?? "");
+    const odds = strip((r.match(/tb-odd-s[^>]*>([\s\S]*?)<\/a>/) ?? [])[1] ?? "").replace("−", "-");
+    const p = rowPercents(r);
+    if (side && p) rows.push({ side, odds, handle: p.handle, bets: p.bets });
+  }
+  return rows;
+}
+
 /** Parse dknetwork.draftkings.com betting-splits HTML (bets % and handle % per side). */
 export function parseDkSplits(html: string): DkSplitEvent[] {
   const out: DkSplitEvent[] = [];
   const blocks = html.split(/class="tb-se\s/).slice(1);
   for (const b of blocks) {
-    const tm = b.match(/<h5[^>]*tb-se-title-new[^>]*>([\s\S]*?)<\/h5>/);
+    const tm = b.match(/<h5[^>]*>([\s\S]*?)<\/h5>/);
     if (!tm) continue;
     const title = strip(tm[1]);
     const logos = [...tm[1].matchAll(/logos\/teams\/[a-z0-9-]+\/([A-Za-z0-9]+)\.png/g)].map((m) => m[1].toUpperCase());
@@ -394,19 +417,23 @@ export function parseDkSplits(html: string): DkSplitEvent[] {
     if (!home) continue;
     const when = strip((b.match(/<\/h5>\s*<span[^>]*>([\s\S]*?)<\/span>/) ?? [])[1] ?? "");
     const markets: DkSplitEvent["markets"] = [];
-    const mparts = b.split(/class="tb-se-head/).slice(1);
-    for (const m of mparts) {
-      const name = strip((m.match(/<div class="flex-1">([^<]+)<\/div>/) ?? [])[1] ?? "");
-      const rows: DkSplitRow[] = [];
-      for (const r of m.split(/class="tb-sodd/).slice(1)) {
-        const side = strip((r.match(/tb-slipline[^>]*>([\s\S]*?)<\/div>/) ?? [])[1] ?? "");
-        const odds = strip((r.match(/tb-odd-s[^>]*>([\s\S]*?)<\/a>/) ?? [])[1] ?? "").replace("−", "-");
-        const p = [...r.matchAll(/<div class="flex-1">\s*(\d{1,3})%/g)].map((x) => Number(x[1]));
-        if (side && p.length >= 2) rows.push({ side, odds, handle: p[0], bets: p[1] });
+    // 2026 markup: one header for the event, then orange labels (Moneyline / Spread / Total).
+    const orange = b.split(/text-brand-orange">/);
+    if (orange.length > 1) {
+      for (const chunk of orange.slice(1)) {
+        const name = strip((chunk.match(/^\s*([^<]+)/) ?? [])[1] ?? "");
+        const rows = parseRows(chunk);
+        if (name && rows.length) markets.push({ name, rows });
       }
-      if (name && rows.length) markets.push({ name, rows });
+    } else {
+      // Older markup: one tb-se-head per market, name in the first flex-1 div.
+      for (const m of b.split(/class="tb-se-head/).slice(1)) {
+        const name = strip((m.match(/<div class="flex-1">([^<]+)<\/div>/) ?? [])[1] ?? "");
+        const rows = parseRows(m);
+        if (name && rows.length) markets.push({ name, rows });
+      }
     }
-    const dkId = (tm[1].match(/\/event\/(\d+)/) ?? [])[1] ?? null;
+    const dkId = (b.match(/\/event\/(\d+)/) ?? [])[1] ?? null;
     out.push({ id: dkId, title, away, home, awayAbbr: logos[0] ?? null, homeAbbr: logos[1] ?? null, when, markets });
   }
   return out;
@@ -421,9 +448,9 @@ export type MlEvent = { id: string; lg: string; title: string; away: string; hom
 /** Per market: the money side (more % of handle) and, when graded after Oct 27 2026, the ticket side (more % of bets). */
 export type MlGrade = { market: string; side: string; money: number; bets: number; result: "won" | "lost" | "push"; tSide?: string; tMoney?: number; tBets?: number; tResult?: "won" | "lost" | "push" }[];
 
-/** DK Network shows times like "10/25, 08:22PM" in US Eastern. Returns ISO, or null. */
+/** DK Network times like "10/25, 08:22PM" or "Mon 11/30 · 8:15 PM ET" in US Eastern. Returns ISO, or null. */
 export function dkWhen(when: string, now = new Date()): string | null {
-  const m = when.match(/(\d{1,2})\/(\d{1,2}),?\s*(\d{1,2}):(\d{2})\s*([AP]M)/i);
+  const m = when.match(/(\d{1,2})\/(\d{1,2})[^\d]{0,12}(\d{1,2}):(\d{2})\s*([AP]M)/i);
   if (!m) return null;
   let h = Number(m[3]) % 12;
   if (/p/i.test(m[5])) h += 12;

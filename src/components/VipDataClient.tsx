@@ -110,7 +110,7 @@ export default function VipDataClient({ initialLeague = "nfl" }: { initialLeague
   return (
     <div className="mx-auto max-w-xl space-y-4" data-testid="vipdata">
       <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
-        {(d?.leagues ?? [{ id: "nfl", label: "NFL" }, { id: "nba", label: "NBA" }, { id: "ncaaf", label: "NCAAF" }, { id: "nhl", label: "NHL" }, { id: "mlb", label: "MLB" }]).map((l) => (
+        {(d?.leagues ?? [{ id: "nfl", label: "NFL" }, { id: "nba", label: "NBA" }, { id: "ncaaf", label: "NCAAF" }, { id: "nhl", label: "NHL" }, { id: "mlb", label: "MLB" }, { id: "ncaab", label: "NCAAB" }]).map((l) => (
           <Pill key={l.id} on={lg === l.id} onClick={() => { setLg(l.id); setSeason(null); }}>{l.label}</Pill>
         ))}
       </div>
@@ -384,7 +384,7 @@ function SplitRow({ s }: { s: Split }) {
 type MoneyV = { at: string | null; upcoming: { ev: MlEvent; lopsided: number; early?: boolean; gap: { market: string; side: string; gap: number } | null }[]; graded: MlEvent[]; tally: Record<string, { won: number; lost: number; push: number }>; gaps?: GapRow[]; rates?: MlRates; ratesAll?: MlRates; keptDays?: { full: number; summary: number } };
 
 const SRC = "Source: DraftKings (via DraftKings Network)";
-const LG_NAME: Record<string, string> = { nfl: "NFL", ncaaf: "College FB", nba: "NBA", nhl: "NHL", mlb: "MLB" };
+const LG_NAME: Record<string, string> = { nfl: "NFL", ncaaf: "College FB", nba: "NBA", nhl: "NHL", mlb: "MLB", ncaab: "NCAAB" };
 const wlp = (x: WLP) => `${x.w}-${x.l}${x.p ? `-${x.p}` : ""}`;
 const hit = (x: WLP) => (x.w + x.l ? `${Math.round((100 * x.w) / (x.w + x.l))}%` : "–");
 
