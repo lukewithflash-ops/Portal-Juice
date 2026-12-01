@@ -5,7 +5,8 @@ import { sportLabel } from "@/lib/officialRecord";
 export const alt = "Portal Juice free daily pick";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-export const revalidate = 300;
+// Built per request (not at build time, when there is no store), then cached at the edge for 5 minutes.
+export const dynamic = "force-dynamic";
 
 export default async function Image() {
   const c = await loadDailyCard().catch(() => null);
@@ -43,6 +44,6 @@ export default async function Image() {
         </div>
       </div>
     ),
-    size
+    { ...size, headers: { "cache-control": "public, s-maxage=300, stale-while-revalidate=600" } }
   );
 }
