@@ -93,7 +93,7 @@ import { liveStat, longestPassFromPlays, marketTerms } from "../src/lib/tracker"
 import { qualifies, selectVip, teaser, toVip, vipRecord, type Candidate, type VipPick } from "../src/lib/vipCore";
 import { verifyStripeSignature } from "../src/lib/stripeSig";
 import { createHmac } from "node:crypto";
-import { clockAt, clockSecs, footballClockRuns, nextClock } from "../src/lib/liveClock";
+import { clockAt, clockSecs, footballClockRuns, nextClock, periodOnly, stopReason } from "../src/lib/liveClock";
 import { vizFor, namedPlayer } from "../src/lib/playViz";
 import { GAMES as TR_GAMES, NOW as TR_NOW, TEAM_CASES, NO_GAME_CASE, PROP_CASES } from "./fixtures/team-resolve.fixture";
 import { leaguesForMarket, leaguesForSpread, teamScoreLeague } from "../src/lib/teamResolve";
@@ -2198,6 +2198,48 @@ t("t177: clock ticks only on evidence and re-anchors on every ESPN update", () =
   assert.equal(clockAt(s3, 200_000 + 61_000), "90'+3'");
   // Unknown clock: shown as ESPN wrote it, never ticked.
   assert.equal(clockAt(nextClock(null, { league: "mlb", state: "in", clock: "Top 5th", detail: "Top 5th", period: 5 }, 0), 9e9), "Top 5th");
+});
+
+
+t("t177b: clock status comes from the play, never Syncing, and period strips the clock", () => {
+  const src = readFileSync("src/components/LiveClock.tsx", "utf8");
+  assert.ok(!/Syncing/.test(src), "LiveClock must never show Syncing");
+  assert.equal(periodOnly("10:11 - 1st", 1, "nba"), "1st");
+  assert.equal(periodOnly("10:11 - 1st Quarter", 1, "nba"), "1st");
+  assert.equal(periodOnly("Halftime", 2, "nba"), "Halftime");
+  assert.equal(periodOnly("End of 1st", 1, "nba"), "End of 1st");
+  assert.equal(periodOnly("Final", 4, "nba"), "Final");
+  assert.equal(periodOnly("", 1, "nba"), "1st");
+  const base = {
+    state: "in",
+    detail: "10:11 - 1st",
+    awayId: "29",
+    homeId: "20",
+    awayAbbr: "MEM",
+    homeAbbr: "PHI",
+    awayName: "Memphis Grizzlies",
+    homeName: "Philadelphia 76ers",
+    clock: "10:11",
+    period: 1,
+    plays: [] as { id: string; typeText: string; text: string; teamId: string | null }[],
+  };
+  assert.equal(stopReason("nba", base)?.label, "Waiting for next play");
+  const play = (typeText: string, text: string, teamId: string | null = "20") => ({
+    ...base,
+    plays: [{ id: "p1", typeText, text, teamId }],
+  });
+  assert.equal(stopReason("nba", play("Free Throw - 1 of 2", "Joel Embiid makes free throw 1 of 2"))?.label, "Free throws · Joel Embiid 1 of 2");
+  assert.equal(stopReason("nba", play("Timeout", "Memphis Grizzlies timeout.", "29"))?.label, "Timeout MEM");
+  assert.equal(stopReason("nba", play("Personal Foul", "Joel Embiid official withdrawal (personal foul).", "20"))?.label, "Foul · Joel Embiid");
+  assert.equal(stopReason("nba", play("Shooting Foul", "Jaren Jackson Jr. shooting foul.", "29"))?.label, "Foul · Jaren Jackson Jr.");
+  assert.equal(stopReason("nba", play("Official Review", "Play under official review.", null))?.label, "Official review");
+  assert.equal(stopReason("nba", play("Jump Ball", "Jump ball. Ja Morant vs. Joel Embiid.", null))?.label, "Jump ball");
+  assert.equal(stopReason("nba", play("Substitution", "Tyrese Maxey enters the game for Kelly Oubre Jr.", "20"))?.label, "Substitution");
+  assert.equal(stopReason("nba", play("End Period", "End of the 1st Quarter"))?.label, "End of Q1");
+  assert.equal(stopReason("nba", { ...base, detail: "Halftime", clock: "0:00", period: 2, plays: [{ id: "p1", typeText: "End Period", text: "End of the 2nd Quarter", teamId: null }] })?.label, "Halftime");
+  const reb = stopReason("nba", play("Defensive Rebound", "Joel Embiid defensive rebound"));
+  assert.equal(reb?.label, "Clock stopped");
+  assert.equal(reb?.known, false);
 });
 
 t("t178: plays become field pictures from ESPN data only", () => {

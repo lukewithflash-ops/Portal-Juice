@@ -8,6 +8,8 @@ import { useLiveHub, type HubGame } from "@/components/LiveHub";
 import { usePrefs } from "@/components/Prefs";
 import { usePathname } from "next/navigation";
 import { MY_LIVE_PATH } from "@/components/LiveHub";
+import LiveClock from "@/components/LiveClock";
+import { isCountdown, isSoccerLeague, periodOnly } from "@/lib/liveClock";
 
 const HIDE_KEY = "pj-banner-hide";
 const SLIM_KEY = "pj-banner-slim";
@@ -173,7 +175,10 @@ function GameStrip({
   const awayScore = s?.awayScore ?? r?.awayScore ?? "0";
   const homeScore = s?.homeScore ?? r?.homeScore ?? "0";
   // Tennis: sets, the in-game score ESPN sent, and who is serving, all in the banner line.
-  const detail = (s?.tennis ? tennisLine(s.tennis, s.awayAbbr, s.homeAbbr) : "") || s?.detail || r?.detail || "Live";
+  const tennis = s?.tennis ? tennisLine(s.tennis, s.awayAbbr, s.homeAbbr) : "";
+  const useLiveClock = !!(s && s.state === "in" && s.clock && (isCountdown(game.league) || isSoccerLeague(game.league)));
+  const period = s ? periodOnly(s.detail, s.period, game.league) : "";
+  const detail = tennis || (useLiveClock ? period : "") || s?.detail || r?.detail || "Live";
   const favHome = game.fav && favAbbr === homeAbbr;
   const color = lift(
     game.fav ? (favHome ? s?.homeColor : s?.awayColor) ?? "#7c3aed" : s?.homeColor ?? "#7c3aed"
@@ -200,7 +205,16 @@ function GameStrip({
             <span className="mx-1 text-white/50">·</span>
             {homeScore} {homeAbbr}
           </span>
-          <span className="tabular min-w-0 truncate text-[11px] font-bold text-white/80">{detail}</span>
+          <span className="tabular min-w-0 truncate text-[11px] font-bold text-white/80">
+            {useLiveClock && s ? (
+              <>
+                <LiveClock league={game.league} snap={s} compact />
+                {period ? <span> · {period}</span> : null}
+              </>
+            ) : (
+              detail
+            )}
+          </span>
           <span className="ml-auto flex shrink-0 items-center gap-1">
             {game.legs.length ? (
               <span className="rounded-full bg-black/35 px-1.5 py-0.5 text-[10px] font-black" style={{ color: hit ? "var(--gold)" : "#fff" }}>

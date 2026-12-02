@@ -1,7 +1,8 @@
 "use client";
 import { espnImg } from "@/lib/espnImg";
 import { scroller, scrollTarget } from "@/lib/scroller";
-import { isCountdown, isSoccerLeague, stopReason } from "@/lib/liveClock";
+import { isCountdown, isSoccerLeague, periodOnly, stopReason } from "@/lib/liveClock";
+import { useLiveHub } from "@/components/LiveHub";
 import Lineups from "@/components/Lineups";
 import BoxScore from "@/components/BoxScore";
 import BreakPanel from "@/components/BreakPanel";
@@ -105,6 +106,9 @@ export default function GameLive({
   const [shock, setShock] = useState<Shock | null>(null);
   const shockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tab, setTab] = useState<"play" | "lines" | "chat">("play");
+  const { publishSnap } = useLiveHub();
+  const publishRef = useRef(publishSnap);
+  publishRef.current = publishSnap;
   const chatUnread = useGameChatUnread();
   // Play visualizer: every new play in order (a few at most, so it keeps up), or one you tapped to replay.
   const [vizQ, setVizQ] = useState<LivePlay[]>([]);
@@ -244,7 +248,10 @@ export default function GameLive({
     // An older copy can come back from a different edge. Never step the game backwards.
     if (isBehind(data, lastSnap.current)) return pollDelay(lastSnap.current?.state);
     lastSnap.current = data;
-    if (replay === null) react(data, false);
+    if (replay === null) {
+      react(data, false);
+      publishRef.current(league, id, data);
+    }
     setLive(data);
     return pollDelay(data.state);
   }, league + "/" + id);
@@ -562,9 +569,9 @@ function Hero({
           </div>
           <div className="tabular mt-0.5 text-sm font-black text-[color:var(--flat)]">
             {live && otLabel(league, snap?.period ?? null) ? <span className="ot-pill mr-1">{otLabel(league, snap?.period ?? null)}</span> : null}
-            {live && snap?.clock && (isCountdown(league) || isSoccerLeague(league)) ? <LiveClock league={league} snap={snap} /> : ""}
+            {live && snap?.clock && (isCountdown(league) || isSoccerLeague(league)) ? <LiveClock league={league} snap={snap} /> : snap?.detail || ""}
           </div>
-          <div className="text-[10px] text-zinc-400">{snap?.detail || ""}</div>
+          <div className="text-[10px] text-zinc-400">{live && snap && (isCountdown(league) || isSoccerLeague(league)) ? periodOnly(snap.detail, snap.period, league) : snap?.detail || ""}</div>
           {live && league === "mlb" && bug ? (
             <div className="mt-0.5 flex items-center justify-center gap-1.5 text-[10px] font-black text-white">
               {bug.balls != null && bug.strikes != null ? <span className="tabular">{bug.balls}-{bug.strikes}</span> : null}

@@ -4,7 +4,7 @@ import type { LiveSnap } from "@/lib/live";
 import { clockAt, nextClock, stopReason, type ClockModel } from "@/lib/liveClock";
 
 /** The game clock, ticking between ESPN updates only when ESPN's own updates show it running. */
-export default function LiveClock({ league, snap }: { league: string; snap: LiveSnap }) {
+export default function LiveClock({ league, snap, compact }: { league: string; snap: LiveSnap; compact?: boolean }) {
   const model = useRef<ClockModel | null>(null);
   const key = `${snap.state}|${snap.clock}|${snap.detail}|${snap.period}|${snap.plays.length ? snap.plays[snap.plays.length - 1].id : ""}`;
   const [st, setSt] = useState<{ m: ClockModel; now: number } | null>(null);
@@ -24,20 +24,24 @@ export default function LiveClock({ league, snap }: { league: string; snap: Live
     return () => clearInterval(t);
   }, [running, m]);
   const text = st ? clockAt(st.m, st.now) : snap.clock;
-  // Ticked as far as allowed without a new feed value: say so instead of looking stuck.
+  // Ticked as far as allowed without a new feed value: treat it as still and show the real game state.
   const capped = running && !!st && (st.now - st.m.at) / 1000 >= st.m.cap;
-  const why = !running && snap.state === "in" ? stopReason(league, snap) : null;
+  const why = (!running || capped) && snap.state === "in" ? stopReason(league, snap) : null;
   const last = snap.plays.length ? snap.plays[snap.plays.length - 1] : null;
   return (
     <>
-      <span data-testid="live-clock" data-running={running ? "1" : "0"} title={running ? "Ticking from ESPN's last clock" : "ESPN's clock"}>
+      <span data-testid="live-clock" data-running={!capped && running ? "1" : "0"} title={running && !capped ? "Ticking from ESPN's last clock" : "ESPN's clock"}>
         {text ?? ""}
       </span>
       {why ? (
-        <span className={"clock-chip" + (why.known ? "" : " clock-chip-dim")} data-testid="clock-why" title={!why.known && last ? `Last play: ${last.text}` : why.label}>
-          <span>⏸ {why.label}{!why.known && last ? ` · last: ${last.typeText || last.text}` : ""}</span>
+        <span
+          className={"clock-chip" + (why.known ? "" : " clock-chip-dim") + (compact ? " clock-chip-inline" : "")}
+          data-testid="clock-why"
+          title={!why.known && last ? `Last play: ${last.text}` : why.label}
+        >
+          <span>⏸ {why.label}</span>
         </span>
-      ) : capped ? <span className="clock-chip clock-chip-dim" data-testid="clock-why">Syncing</span> : null}
+      ) : null}
     </>
   );
 }

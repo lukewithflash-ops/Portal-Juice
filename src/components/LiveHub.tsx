@@ -3,7 +3,7 @@
 import { playSignature } from "@/lib/emotes";
 
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePrefs } from "@/components/Prefs";
 import { POLL_ERROR_MS, usePoll } from "@/components/usePoll";
 import { gameEvents, keepAlert, lateGame, legEvents, type GameAlert } from "@/lib/alerts";
@@ -62,9 +62,11 @@ type Hub = {
   favRow: ScoreRow | null;
   /** When the last pull landed (ms), for the "updated" stamp. */
   pulledAt: number;
+  /** Push a fresher game-page snapshot into the banner and slips so the clock matches. */
+  publishSnap: (league: string, id: string, snap: LiveSnap) => void;
 };
 
-const Ctx = createContext<Hub>({ moments: {}, live: [], legs: [], slips: [], snaps: {}, rows: [], favRow: null, pulledAt: 0 });
+const Ctx = createContext<Hub>({ moments: {}, live: [], legs: [], slips: [], snaps: {}, rows: [], favRow: null, pulledAt: 0, publishSnap: () => {} });
 export const useLiveHub = () => useContext(Ctx);
 
 const keyOf = (league: string, id: string) => `${league}/${id}`;
@@ -114,6 +116,28 @@ export function LiveHubProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     state.current = { open, follows, snaps, prefs, pathname, doneToday };
   });
+
+  const publishSnap = useCallback((league: string, id: string, snap: LiveSnap) => {
+    const k = keyOf(league, id);
+    const had = state.current.snaps[k] ?? null;
+    if (isBehind(snap, had)) return;
+    const lastHad = had?.plays.length ? had.plays[had.plays.length - 1].id : "";
+    const lastNext = snap.plays.length ? snap.plays[snap.plays.length - 1].id : "";
+    if (
+      had &&
+      had.clock === snap.clock &&
+      had.detail === snap.detail &&
+      had.awayScore === snap.awayScore &&
+      had.homeScore === snap.homeScore &&
+      had.state === snap.state &&
+      lastHad === lastNext
+    ) {
+      return;
+    }
+    const next = { ...state.current.snaps, [k]: snap };
+    state.current.snaps = next;
+    setSnaps(next);
+  }, []);
 
   /** Queue updates that pass your settings. Each event fires once. */
   const push = useRef((alerts: GameAlert[]) => {
@@ -335,8 +359,8 @@ export function LiveHubProvider({ children }: { children: React.ReactNode }) {
 
   const slips = useMemo(() => groupSlips(legs), [legs]);
   const value = useMemo<Hub>(
-    () => ({ moments, live, legs, slips, snaps, rows, favRow, pulledAt }),
-    [moments, live, legs, slips, snaps, rows, favRow, pulledAt]
+    () => ({ moments, live, legs, slips, snaps, rows, favRow, pulledAt, publishSnap }),
+    [moments, live, legs, slips, snaps, rows, favRow, pulledAt, publishSnap]
   );
 
   // Closed-app push needs a server check. While the app is open, nudge it (the server throttles to one a minute).

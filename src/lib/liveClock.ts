@@ -152,6 +152,54 @@ type ReasonSnap = {
   period?: number | null;
 };
 
+
+/** Clock-free period or status from ESPN's detail, so the clock and the period never disagree. */
+export function periodOnly(detail: string, period: number | null, league: string): string {
+  const d = (detail || "").replace(/\s+/g, " ").trim();
+  if (!d) {
+    if (period == null) return "";
+    if ((league === "nfl" || league === "ncaaf" || league === "nba" || league === "wnba" || league === "ncaaw") && period <= 4) {
+      return period === 1 ? "1st" : period === 2 ? "2nd" : period === 3 ? "3rd" : "4th";
+    }
+    if (league === "ncaam" && period <= 2) return period === 1 ? "1st half" : "2nd half";
+    if (league === "nhl" && period <= 3) return period === 1 ? "1st" : period === 2 ? "2nd" : "3rd";
+    return `P${period}`;
+  }
+  if (/^ht$|^halftime$/i.test(d)) return "Halftime";
+  if (/^ft$|^full time$/i.test(d)) return "Full time";
+  if (/^final\b/i.test(d)) return d.length <= 28 ? d : "Final";
+  const stripped = d
+    .replace(/^\d{1,2}:\d{2}(?:\.\d)?\s*[-–]\s*/i, "")
+    .replace(/^\d{1,2}\.\d\s*[-–]\s*/i, "")
+    .replace(/^\d{1,3}'(?:\s*\+\s*\d{1,2}')?\s*[-–]\s*/i, "")
+    .replace(/\s+(Quarter|Period)\s*$/i, "")
+    .trim();
+  return stripped || d;
+}
+
+
+function playerFromFoul(text: string): string | null {
+  const m = text.trim().match(/^((?:[A-Z][A-Za-z.'-]*\s+){1,3}?(?:[A-Z][A-Za-z.'-]+))(?:\s+(?:Jr\.|Sr\.|II|III|IV))?(?=\s+[a-z(])/);
+  if (!m) return null;
+  const name = text.trim().slice(0, m[0].length);
+  if (/^(End|Start|Timeout|Official|Jump Ball|Full|Technical|Personal|Flagrant)\b/.test(name)) return null;
+  return name;
+}
+
+function freeThrowLabel(typeText: string, text: string): string | null {
+  const t = `${typeText} ${text}`;
+  if (!/free throw/i.test(t)) return null;
+  const of = t.match(/(\d)\s*of\s*(\d)/i);
+  const seq = of ? `${of[1]} of ${of[2]}` : null;
+  // ESPN play text usually starts with the shooter's name.
+  const who = text.trim().match(/^((?:[A-Z][A-Za-z.'-]*\s+){1,3}?(?:[A-Z][A-Za-z.'-]+))(?:\s+(?:Jr\.|Sr\.|II|III|IV))?(?=\s+[a-z(])/);
+  const name = who ? text.trim().slice(0, who[0].length) : null;
+  if (name && seq) return `Free throws · ${name} ${seq}`;
+  if (seq) return `Free throws · ${seq}`;
+  if (name) return `Free throws · ${name}`;
+  return "Free throws";
+}
+
 /** Why the clock is still, read only from the feed: status detail first, then the latest play. Never guesses a cause. */
 export function stopReason(league: string, s: ReasonSnap): StopReason | null {
   if (s.state !== "in") return null;
@@ -161,13 +209,14 @@ export function stopReason(league: string, s: ReasonSnap): StopReason | null {
   const football = league === "nfl" || league === "ncaaf";
   const unit = soccer || league.startsWith("ncaam") ? "half" : league === "nhl" ? "period" : "quarter";
   if (/halftime|^ht$/i.test(d)) return { label: "Halftime", playId: null, known: true };
+  if (/^final\b/i.test(d)) return { label: d.replace(/\s+/g, " ").trim().slice(0, 28) || "Final", playId: null, known: true };
   if (/two[- ]minute/i.test(d)) return { label: "Two-minute warning", playId: null, known: true };
   if (/delay|suspend/i.test(d)) return { label: /suspend/i.test(d) ? "Suspended" : "Delayed", playId: null, known: true };
   if (/intermission/i.test(d)) return { label: "Intermission", playId: null, known: true };
   if (/^ht$|^ft$/i.test(d)) return { label: /ht/i.test(d) ? "Halftime" : "Full time", playId: null, known: true };
   if (/^end\b|end of/i.test(d)) return { label: d.replace(/\s+/g, " ").trim().slice(0, 28), playId: null, known: true };
   const p = s.plays.length ? s.plays[s.plays.length - 1] : null;
-  if (!p) return soccer ? null : { label: "Clock stopped", playId: null, known: false };
+  if (!p) return soccer ? null : { label: "Waiting for next play", playId: null, known: false };
   const t = `${p.typeText} ${p.text}`;
   const teamAbbr = (): string | null => {
     for (const [abbr, name] of [[s.awayAbbr, s.awayName], [s.homeAbbr, s.homeName]] as const) {
@@ -201,7 +250,13 @@ export function stopReason(league: string, s: ReasonSnap): StopReason | null {
   if (/injur/i.test(t)) return r("Injury");
   if (/period start|start of (the )?(\d\w* )?(period|quarter|half)/i.test(t)) return r(league.includes("hockey") || league === "nhl" ? "Waiting on faceoff" : soccer ? "Kickoff" : "Start of period");
   if (/end (of )?(the )?(game|regulation)/i.test(t)) return r("End of regulation");
-  if (/end (of )?(the )?(\d\w* )?(period|quarter|half)|end period|end quarter/i.test(t)) return r(`End of ${/half/i.test(t) ? "half" : unit}`);
+  if (/end (of )?(the )?(\d\w* )?(period|quarter|half)|end period|end quarter/i.test(t)) {
+    if (/half/i.test(t)) return r("End of half");
+    const q = t.match(/(\d)(?:st|nd|rd|th)/i)?.[1] ?? (s.period != null && s.period > 0 ? String(s.period) : null);
+    if (q && unit === "quarter") return r(`End of Q${q}`);
+    if (q && unit === "period") return r(`End of ${q}${q === "1" ? "st" : q === "2" ? "nd" : q === "3" ? "rd" : "th"}`);
+    return r(`End of ${unit}`);
+  }
   if (/halftime/i.test(t)) return r("Halftime");
   if (/delay/i.test(t) && !/delay of game/i.test(t)) return r("Delay");
   if (football) {
@@ -226,8 +281,15 @@ export function stopReason(league: string, s: ReasonSnap): StopReason | null {
   } else if (soccer) {
     return null; // running time: fouls and goals don't stop a soccer clock
   } else {
-    if (/free throw/i.test(t)) return r("Free throws");
-    if (/foul/i.test(t)) return r("Foul");
+    const ft = freeThrowLabel(p.typeText, p.text);
+    if (ft) return r(ft);
+    if (/foul/i.test(t)) {
+      const who = playerFromFoul(p.text);
+      const a = teamAbbr();
+      if (who) return r(`Foul · ${who}`);
+      if (a) return r(`Foul · ${a}`);
+      return r("Foul");
+    }
     if (/out of bounds|turnover|traveling|violation|kicked ball|backcourt|shot clock/i.test(t)) return r(/out of bounds/i.test(t) ? "Out of bounds" : "Turnover");
     if (/jump ball/i.test(t)) return r("Jump ball");
     const left = clockSecs(s.clock ?? null);
