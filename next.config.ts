@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
     "/api/push/img": ["./src/app/api/push/img/*.ttf"],
     "/api/final/[league]/[id]": ["./src/app/api/push/img/*.ttf"],
     "/api/nightly": ["./src/app/api/push/img/*.ttf"],
+    "/api/shareimg": ["./src/lib/fonts/*.woff"],
   },
   async redirects() {
     // Section aliases for the five tabs. Every older URL still has its own page.
