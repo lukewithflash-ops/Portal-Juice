@@ -25,6 +25,15 @@ function Tile({ k, v, c = "#fff", big }: { k: string; v: string; c?: string; big
 }
 
 export async function GET(req: Request) {
+  try {
+    return await build(req);
+  } catch (e) {
+    console.error("shareimg", e);
+    return new Response("Image failed: " + String((e as Error)?.message).slice(0, 200), { status: 500 });
+  }
+}
+
+async function build(req: Request) {
   const q = new URL(req.url).searchParams;
   const story = q.get("fmt") !== "square";
   const W = 1080, H = story ? 1920 : 1080;
