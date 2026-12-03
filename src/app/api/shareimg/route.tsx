@@ -1,6 +1,4 @@
 import { ImageResponse } from "next/og";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { loadShare } from "@/lib/pickShare";
 import { lineSeries } from "@/lib/lineTrackStore";
 import { columnOf } from "@/lib/lineTrack";
@@ -11,7 +9,7 @@ export const dynamic = "force-dynamic";
  * Share images in the Portal theme. GET ?type=pick&id=<share id> or ?type=move&league&id&day&label=<AWAY @ HOME>,
  * &fmt=story (1080x1920, default) or square (1080x1080). Nothing is stored; it reads live data each time.
  */
-let font: Promise<Buffer | null> | undefined;
+let font: Promise<ArrayBuffer | null> | undefined;
 const PURPLE = "#7c3aed", GREEN = "#22c55e", MAG = "#e879f9";
 const RES = { win: GREEN, loss: "#f43f5e", push: "#a1a1aa", open: MAG } as const;
 const WORD = { win: "WON", loss: "LOST", push: "PUSH", open: "LIVE" } as const;
@@ -59,7 +57,7 @@ export async function GET(req: Request) {
     tiles.push({ k: "LOGGED RECORD", v: `${v.record.w}-${v.record.l}-${v.record.p}`, c: GREEN });
   }
 
-  const f = await (font ??= readFile(join(process.cwd(), "src/lib/fonts/Oswald.ttf")).catch(() => null));
+  const f = await (font ??= fetch(new URL("../../../lib/fonts/Oswald.ttf", import.meta.url)).then((r) => r.arrayBuffer()).catch(() => null));
   return new ImageResponse(
     (
       <div style={{ width: W, height: H, display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#000", color: "#fff", padding: story ? 72 : 56, fontFamily: "Oswald" }}>
