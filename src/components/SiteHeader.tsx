@@ -5,6 +5,7 @@ import Link from "next/link";
 import Bell from "@/components/Bell";
 import AccountButton from "@/components/AccountButton";
 import StreakGlow from "@/components/StreakGlow";
+import DayStreakChip from "@/components/DayStreakChip";
 import VipBadge from "@/components/VipBadge";
 import CoinPill from "@/components/CoinPill";
 import { useLiveHub } from "@/components/LiveHub";
@@ -110,6 +111,7 @@ export default function SiteHeader() {
             <VipBadge />
             <CoinPill />
             <StreakGlow />
+            <DayStreakChip />
             <Bell />
             <button
               type="button"

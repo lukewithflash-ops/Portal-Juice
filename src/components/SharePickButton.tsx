@@ -13,7 +13,14 @@ export default function SharePickButton({ pickId }: { pickId: string }) {
       const j = await r.json();
       if (!r.ok) return setMsg(j.error || "Couldn’t share.");
       const ns = typeof navigator.share === "function";
-      if (ns) await navigator.share({ url: j.url, title: "My pick on Portal Juice" }).catch(() => {});
+      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      let file: File | null = null;
+      try {
+        const c = await fetch(`/api/shareimg?type=pick&id=${encodeURIComponent(j.id)}&fmt=story`);
+        if (c.ok) file = new File([await c.blob()], "portal-juice-pick.png", { type: "image/png" });
+      } catch {}
+      if (ns && file && nav.canShare?.({ files: [file] })) await navigator.share({ files: [file], url: j.url, title: "My pick on Portal Juice" }).catch(() => {});
+      else if (ns) await navigator.share({ url: j.url, title: "My pick on Portal Juice" }).catch(() => {});
       else await navigator.clipboard?.writeText(j.url);
       setMsg(ns ? null : "Link copied");
     } catch {

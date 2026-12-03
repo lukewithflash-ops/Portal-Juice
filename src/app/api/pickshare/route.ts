@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { currentUser, sameOrigin } from "@/lib/auth";
 import { createShare, removeShare } from "@/lib/pickShare";
 import { SITE } from "@/lib/auth";
+import { ensureCode } from "@/lib/referral";
+import { referralsOn } from "@/lib/referralCore";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +16,13 @@ export async function POST(req: Request) {
   if (typeof pickId !== "string") return NextResponse.json({ error: "Bad pick." }, { status: 400 });
   const id = await createShare(u.id, pickId).catch(() => null);
   if (!id) return NextResponse.json({ error: "That pick hasn’t synced yet. Try again in a few seconds." }, { status: 404 });
-  return NextResponse.json({ id, url: `${SITE}/p/${id}` });
+  // With referrals on, the link carries this account's invite code (/r/<code>?next=/p/<id> remembers it, then lands on the pick).
+  let url = `${SITE}/p/${id}`;
+  if (referralsOn()) {
+    const code = await ensureCode(u.id).catch(() => null);
+    if (code) url = `${SITE}/r/${code}?next=${encodeURIComponent(`/p/${id}`)}`;
+  }
+  return NextResponse.json({ id, url, page: `${SITE}/p/${id}` });
 }
 
 export async function DELETE(req: Request) {

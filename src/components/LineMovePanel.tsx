@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ShareImageButton from "@/components/ShareImageButton";
 import { bestOf, columnOf, sparkPath, type Col, type LineSeries } from "@/lib/lineTrack";
 
 export type LineMoveInput = {
@@ -92,6 +93,7 @@ export default function LineMovePanel({ g }: { g: LineMoveInput }) {
     <section className="foil-tile mt-3 p-4" data-testid="line-move" aria-label="Line movement and best price">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-200">Line movement</h2>
+        {reads > 1 ? <ShareImageButton img={`type=move&league=${encodeURIComponent(g.league)}&id=${g.id}&day=${g.day}&label=${encodeURIComponent(`${g.away} @ ${g.home}`)}`} path={`/games/${g.league}/${g.id}`} label="Share move" title="The number moved" /> : null}
         <span className="text-[10px] font-bold text-zinc-500">{series == null ? "Loading history…" : reads ? `${reads} read${reads === 1 ? "" : "s"} · ${book}` : `Open vs now · ${book}`}</span>
       </div>
       <div className="mt-1 divide-y divide-white/5">
