@@ -1,6 +1,10 @@
 {
   "crons": [
     {
+      "path": "/api/milestones/run",
+      "schedule": "10 1,14,18,21,23 * * *"
+    },
+    {
       "path": "/api/push/check",
       "schedule": "* * * * *"
     },

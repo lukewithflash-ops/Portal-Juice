@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { loadShare } from "@/lib/pickShare";
 import { lineSeries } from "@/lib/lineTrackStore";
 import { columnOf } from "@/lib/lineTrack";
+import { loadMilestones } from "@/lib/milestones";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,11 @@ const RES = { win: GREEN, loss: "#f43f5e", push: "#a1a1aa", open: MAG } as const
 const WORD = { win: "WON", loss: "LOST", push: "PUSH", open: "LIVE" } as const;
 const clean = (s: string | null, n: number) => (s ?? "").replace(/[^\w @.&'+\-/]/g, "").slice(0, n).toUpperCase();
 
-function Tile({ k, v, c = "#fff", big }: { k: string; v: string; c?: string; big: boolean }) {
+function Tile({ k, v, c = "#fff", big, small }: { k: string; v: string; c?: string; big: boolean; small?: boolean }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", background: PURPLE, borderRadius: 28, padding: big ? "30px 36px" : "22px 30px", flex: 1, margin: 8 }}>
       <div style={{ display: "flex", fontSize: 28, color: "#ddd6fe", letterSpacing: 4 }}>{k}</div>
-      <div style={{ display: "flex", fontSize: big ? 120 : 84, fontWeight: 700, color: c, lineHeight: 1.05 }}>{v}</div>
+      <div style={{ display: "flex", fontSize: small ? (big ? 64 : 50) : big ? 120 : 84, fontWeight: 700, color: c, lineHeight: 1.1 }}>{v}</div>
     </div>
   );
 }
@@ -40,9 +41,20 @@ async function build(req: Request) {
   const story = q.get("fmt") !== "square";
   const W = 1080, H = story ? 1920 : 1080;
   let head = "THE NUMBER MOVED.", sub = "", tag = "", tagColor = MAG;
-  const tiles: { k: string; v: string; c?: string }[] = [];
+  const tiles: { k: string; v: string; c?: string; small?: boolean }[] = [];
 
-  if (q.get("type") === "move") {
+  if (q.get("type") === "ms") {
+    const day = String(q.get("day") || "");
+    const it = /^\d{8}$/.test(day) ? (await loadMilestones(day).catch(() => null))?.items.find((x) => x.key === q.get("key")) : null;
+    if (!it) return new Response("Not on today's watch", { status: 404 });
+    const txt = (s: string) => s.replace(/[^\w @.&'+\-/#(),·]/g, "").toUpperCase();
+    head = it.kind === "rank" ? "ALL-TIME WATCH" : it.kind === "milestone" ? "MILESTONE WATCH" : "STREAK WATCH";
+    sub = txt(`${it.player ?? it.team} · ${it.player ? `${it.team} vs ${it.opp}` : `vs ${it.opp}`}`).slice(0, 44);
+    tag = it.away !== null ? `${it.away} AWAY` : `${it.current} STRAIGHT`;
+    tagColor = it.kind === "rank" ? "#f5c542" : it.kind === "streak" ? MAG : GREEN;
+    tiles.push({ k: "THE WATCH", v: txt(it.headline).slice(0, 90), small: true });
+    if (it.target !== null) tiles.push({ k: "CAREER NOW", v: it.current.toLocaleString("en-US"), c: GREEN });
+  } else if (q.get("type") === "move") {
     const league = String(q.get("league") || ""), id = String(q.get("id") || ""), day = String(q.get("day") || "");
     if (!/^[a-z0-9.\-]+$/i.test(league) || !/^\d+$/.test(id) || !/^\d{8}$/.test(day)) return new Response("Bad request", { status: 400 });
     const series = await lineSeries(day, league, id).catch(() => []);
@@ -83,7 +95,7 @@ async function build(req: Request) {
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           {tiles.map((t, i) => (
-            <div key={i} style={{ display: "flex" }}><Tile k={t.k} v={t.v} c={t.c} big={story} /></div>
+            <div key={i} style={{ display: "flex" }}><Tile k={t.k} v={t.v} c={t.c} big={story} small={t.small} /></div>
           ))}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 34, color: "#a1a1aa", letterSpacing: 3 }}>

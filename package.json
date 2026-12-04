@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx scripts/test-board.ts && tsx scripts/test-booksync.ts && tsx scripts/test-twopa.ts && tsx scripts/test-copyguard.ts && tsx scripts/test-teamdata.ts && tsx scripts/test-dnb.ts && tsx scripts/test-parlayrec.ts && tsx scripts/test-why.ts && tsx scripts/test-ownerpick.ts && tsx scripts/test-splitgap.ts && tsx scripts/test-splitview.ts && tsx scripts/test-fantasy.ts && tsx scripts/test-edge.ts && tsx scripts/test-sheet.ts && tsx scripts/test-odds-calc.ts && tsx scripts/test-record.ts && tsx scripts/test-pick-edge.ts && tsx scripts/test-why-lean.ts && tsx scripts/test-hitrates.ts && tsx scripts/test-linetrack.ts && tsx scripts/test-trackerpro.ts && tsx scripts/test-paperwork.ts && tsx scripts/test-capper.ts && tsx scripts/test-referral.ts && tsx scripts/test-daystreak.ts",
+    "test": "tsx scripts/test-board.ts && tsx scripts/test-booksync.ts && tsx scripts/test-twopa.ts && tsx scripts/test-copyguard.ts && tsx scripts/test-teamdata.ts && tsx scripts/test-dnb.ts && tsx scripts/test-parlayrec.ts && tsx scripts/test-why.ts && tsx scripts/test-ownerpick.ts && tsx scripts/test-splitgap.ts && tsx scripts/test-splitview.ts && tsx scripts/test-fantasy.ts && tsx scripts/test-edge.ts && tsx scripts/test-sheet.ts && tsx scripts/test-odds-calc.ts && tsx scripts/test-record.ts && tsx scripts/test-pick-edge.ts && tsx scripts/test-why-lean.ts && tsx scripts/test-hitrates.ts && tsx scripts/test-linetrack.ts && tsx scripts/test-trackerpro.ts && tsx scripts/test-paperwork.ts && tsx scripts/test-capper.ts && tsx scripts/test-referral.ts && tsx scripts/test-daystreak.ts && tsx scripts/test-milestones.ts",
     "cap:sync": "cap sync ios",
     "cap:open": "cap open ios"
   },

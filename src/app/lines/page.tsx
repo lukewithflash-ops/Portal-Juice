@@ -11,6 +11,7 @@ import { PortalPickPanel } from "@/components/PortalPickPanel";
 import VipStrip from "@/components/VipStrip";
 import { portalPickToday } from "@/lib/portalPickStore";
 import { OwnerPickPanel } from "@/components/OwnerPickPanel";
+import WatchTonight from "@/components/WatchTonight";
 import { ownerSlot } from "@/lib/ownerPickStore";
 import { currentUser } from "@/lib/auth";
 import { vipState } from "@/lib/vipAccess";
@@ -49,6 +50,7 @@ export default async function LinesPage() {
       <div className="mb-4">
         <VipStrip />
       </div>
+      <WatchTonight />
       <section className="mb-6">
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-xs font-bold uppercase tracking-[0.22em] text-purple-200/80">Best</h2>

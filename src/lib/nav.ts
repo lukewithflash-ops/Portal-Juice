@@ -17,11 +17,12 @@ export const SECTIONS: Section[] = [
       { href: "/props", label: "Props" },
       { href: "/best", label: "Best" },
       { href: "/trends", label: "Trends" },
+      { href: "/milestones", label: "Streaks" },
       { href: "/news", label: "News" },
       { href: "/mvp", label: "MVP" },
       { href: "/lines/board", label: "Board" },
     ],
-    owns: ["/lines", "/vip", "/record", "/cappers", "/games", "/props", "/best", "/trends", "/news", "/mvp", "/lines/board", "/teams", "/sports"],
+    owns: ["/lines", "/vip", "/record", "/cappers", "/games", "/props", "/best", "/trends", "/milestones", "/news", "/mvp", "/lines/board", "/teams", "/sports"],
   },
   { id: "live", label: "Live", href: "/live", subs: [], owns: ["/live"] },
   {
