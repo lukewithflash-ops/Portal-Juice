@@ -9,7 +9,7 @@ import { milestoneItem, norm, rankItem, STATS, streakItems, teamItems, type List
 
 /** Leagues with a free, reliable source for career totals and game logs (ESPN). MLB joins when its season starts. */
 export const MS_LEAGUES = ["nba", "nhl", "nfl", "mlb"] as const;
-const K = { day: (d: string) => `pj:ms:${d}`, lock: "pj:ms:lock" };
+const K = { day: (d: string) => `pj:ms2:${d}`, lock: "pj:ms:lock" };
 const web = (sport: string, slug: string) => `https://site.web.api.espn.com/apis/common/v3/sports/${sport}/${slug}`;
 const site = (sport: string, slug: string) => `https://site.api.espn.com/apis/site/v2/sports/${sport}/${slug}`;
 const LISTS = (alltime as { fetchedAt: string; lists: Record<string, Record<string, { source: string; rows: ListRow[] }>> }).lists;
@@ -152,14 +152,21 @@ export async function buildMilestones(day = sportsDate()): Promise<MsDay> {
       }
       if (r.log.length) items.push(...streakItems(b, r.log, `https://www.espn.com/${lg}/player/gamelog/_/id/${p.id}`));
     }
-    // Team streaks from stored finals and closing spreads (same store as the team pages).
+    // Team runs: ESPN's record streak; cover runs from stored closing spreads, only when no final is missing.
     const season = await defaultSeason(lg).catch(() => null);
     const all = season && chatEnabled() ? await seasonGames(lg, season).catch(() => []) : [];
-    if (all.length) for (const s of sides) {
-      const tg = teamGames(all, s.me.abbr).reverse();
-      const rows = tg.map((x) => ({ win: x.pf === x.pa ? null : x.pf > x.pa, cover: x.sp == null ? null : x.pf - x.pa + x.sp === 0 ? null : x.pf - x.pa + x.sp > 0 }));
-      items.push(...teamItems({ league: lg, gameId: s.g.id, start: s.g.start, state: s.g.state, team: s.me.abbr, opp: s.op.abbr, player: null, athleteId: null }, rows, `https://www.espn.com/${lg}/team/schedule/_/name/${s.me.abbr.toLowerCase()}`));
-    }
+    const recs = await pool(sides, 6, async (s) => {
+      const t = asD(asD(await getJson(`${site(L.sport, L.slug)}/teams/${s.me.id}`, 1).catch(() => null)).team);
+      const st = arr(asD(arr(asD(t.record).items)[0]).stats).map(asD);
+      const v = (n: string) => toN(st.find((x) => x.name === n)?.value);
+      return { streak: v("streak"), gp: v("gamesPlayed") };
+    });
+    sides.forEach((s, i) => {
+      const tg = all.length ? teamGames(all, s.me.abbr).reverse() : [];
+      const complete = recs[i].gp !== null && tg.length === recs[i].gp && tg.every((x) => x.sp != null);
+      const covers = complete ? tg.map((x) => (x.pf - x.pa + x.sp! === 0 ? null : x.pf - x.pa + x.sp! > 0)) : null;
+      items.push(...teamItems({ league: lg, gameId: s.g.id, start: s.g.start, state: s.g.state, team: s.me.abbr, opp: s.op.abbr, player: null, athleteId: null }, recs[i].streak, covers, `https://www.espn.com/${lg}/team/schedule/_/name/${s.me.abbr.toLowerCase()}`));
+    });
   }
   const seen = new Set<string>();
   const uniq = items.filter((x) => (seen.has(x.key) ? false : (seen.add(x.key), true))).sort((a, b) => b.score - a.score);

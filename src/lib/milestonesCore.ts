@@ -139,14 +139,19 @@ export function streakItems(b: Base, logs: Record<string, number>[], source: str
   return out;
 }
 
-/** Team win/loss and cover streaks from finals (newest first). `cover` is null when no closing spread was stored. */
-export function teamItems(b: Base, games: { win: boolean | null; cover: boolean | null }[], source: string): MsItem[] {
+/**
+ * Team runs. `streak` is ESPN's own record streak (+wins / -losses). `covers` are finals with the stored
+ * closing spread, newest first, passed only when the store has every game the team played (else null).
+ */
+export function teamItems(b: Base, streak: number | null, covers: (boolean | null)[] | null, source: string): MsItem[] {
   const out: MsItem[] = [];
-  const w = runLength(games, (g) => g.win === true), l = runLength(games, (g) => g.win === false);
-  if (w >= 4) out.push({ ...b, key: `${b.league}-${b.team}-w`, kind: "team", current: w, target: null, away: null, perGame: null, unit: "games", source, headline: `${b.team} have won ${w} straight`, score: 30 + w * 2 });
-  if (l >= 4) out.push({ ...b, key: `${b.league}-${b.team}-l`, kind: "team", current: l, target: null, away: null, perGame: null, unit: "games", source, headline: `${b.team} have lost ${l} straight`, score: 25 + l * 2 });
-  const c = runLength(games, (g) => g.cover === true), nc = runLength(games, (g) => g.cover === false);
-  if (c >= 4) out.push({ ...b, key: `${b.league}-${b.team}-c`, kind: "team", current: c, target: null, away: null, perGame: null, unit: "games", source, headline: `${b.team} have covered ${c} straight`, score: 30 + c * 2 });
-  if (nc >= 4) out.push({ ...b, key: `${b.league}-${b.team}-nc`, kind: "team", current: nc, target: null, away: null, perGame: null, unit: "games", source, headline: `${b.team} have failed to cover ${nc} straight`, score: 25 + nc * 2 });
+  const mk = (id: string, n: number, headline: string, score: number): MsItem => ({ ...b, key: `${b.league}-${b.team}-${id}`, kind: "team", current: n, target: null, away: null, perGame: null, unit: "games", source, headline, score });
+  if (streak !== null && streak >= 4) out.push(mk("w", streak, `${b.team} have won ${streak} straight`, 30 + streak * 2));
+  if (streak !== null && streak <= -4) out.push(mk("l", -streak, `${b.team} have lost ${-streak} straight`, 25 - streak * 2));
+  if (covers) {
+    const c = runLength(covers, (x) => x === true), nc = runLength(covers, (x) => x === false);
+    if (c >= 4) out.push(mk("c", c, `${b.team} have covered ${c} straight`, 30 + c * 2));
+    if (nc >= 4) out.push(mk("nc", nc, `${b.team} have failed to cover ${nc} straight`, 25 + nc * 2));
+  }
   return out;
 }

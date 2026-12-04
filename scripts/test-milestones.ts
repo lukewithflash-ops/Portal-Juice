@@ -23,6 +23,7 @@ assert.equal(milestoneItem(b, threes, 398, 3.8, "x"), null); // under the 500 fl
 assert.equal(runLength([1, 1, 0, 1], (x) => x === 1), 2);
 const s = streakItems(b, [{ threes: 2, points: 22 }, { threes: 1, points: 25 }, { threes: 0, points: 30 }], "x");
 assert.equal(s.length, 0);
-const t = teamItems({ ...b, player: null, athleteId: null }, [1, 1, 1, 1, 0].map((i) => ({ win: i === 1, cover: i === 1 })), "x");
+const t = teamItems({ ...b, player: null, athleteId: null }, 4, [true, true, true, true, false], "x");
 assert.deepEqual(t.map((x) => x.headline), ["MIA have won 4 straight", "MIA have covered 4 straight"]);
+assert.deepEqual(teamItems({ ...b, player: null, athleteId: null }, -5, null, "x").map((x) => x.headline), ["MIA have lost 5 straight"]);
 console.log("milestones ok");
