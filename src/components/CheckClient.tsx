@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   LEAN_NOTE,
-  PENDING_BREAKDOWN,
+  pendingMessage,
   STAT_OPTIONS,
   breakdownView,
   statLabel,
@@ -638,9 +638,10 @@ function LegPanel({ r, flag }: { r: LegReport; flag: "weakest" | "strongest" | n
           ) : null}
         </div>
         {r.player ? <PastNotes name={r.player.name} id={r.player.id} /> : null}
+        {r.rates ? <PlayerStrip r={r} /> : null}
         {r.heat ? <HitRateToggle r={r} /> : null}
         {breakdownView(r) === "pending" ? (
-          <p className="text-[13px] text-zinc-400">{PENDING_BREAKDOWN}</p>
+          <p className="text-[13px] text-zinc-400" data-testid="breakdown-pending">{pendingMessage(r)}</p>
         ) : (
           <>
             {breakdownView(r) === "full" ? <LeanMeter r={r} /> : <p className="text-[12px] font-semibold text-zinc-300">What ESPN has so far</p>}
@@ -687,6 +688,44 @@ function LegPanel({ r, flag }: { r: LegReport; flag: "weakest" | "strongest" | n
         )}
       </div>
     </article>
+  );
+}
+
+function RateChip({ label, hit, n }: { label: string; hit: number; n: number }) {
+  const rate = hit / n;
+  const color = rate >= 0.6 ? "var(--plus)" : rate <= 0.4 ? "var(--minus)" : "var(--flat)";
+  return (
+    <div className="rounded-lg bg-white/5 px-2 py-1.5 text-center">
+      <div className="text-[9px] font-black uppercase tracking-wider text-zinc-500">{label}</div>
+      <div className="tabular text-[14px] font-black" style={{ color }}>{hit}/{n}</div>
+    </div>
+  );
+}
+
+/** The player's own numbers for this exact stat: line, hit rates, season average, opponent rank, one-line read. */
+function PlayerStrip({ r }: { r: LegReport }) {
+  const x = r.rates!;
+  const live = r.gameState === "in";
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/20 p-2.5" data-testid="breakdown-player">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[12px] font-black text-white">
+          {x.pick === "over" ? "Over" : "Under"} {x.line} {(r.statName ?? "").toLowerCase()}
+        </span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{live ? "Live" : r.gameState === "post" ? "Final" : "Hit rate for this stat"}</span>
+      </div>
+      <div className="mt-2 grid grid-cols-4 gap-1.5">
+        {x.l5 ? <RateChip label="L5" hit={x.l5.hit} n={x.l5.n} /> : null}
+        {x.l10 ? <RateChip label="L10" hit={x.l10.hit} n={x.l10.n} /> : null}
+        {x.l20 ? <RateChip label={`L${x.l20.n}`} hit={x.l20.hit} n={x.l20.n} /> : null}
+        {x.vsOpp ? <RateChip label={`vs ${x.vsOpp.opp}`} hit={x.vsOpp.hit} n={x.vsOpp.n} /> : null}
+      </div>
+      <p className="mt-2 text-[12px] leading-snug text-zinc-300">
+        {x.season ? <>Season avg <b className="tabular text-white">{x.season.avg}</b> over {x.season.n} games. </> : null}
+        {x.oppRank ? x.oppRank.text + "." : "Opponent rank for this stat: not on ESPN."}
+      </p>
+      {r.read ? <p className="mt-1 text-[12px] font-semibold leading-snug text-[color:var(--gold)]" data-testid="breakdown-read">{r.read}</p> : null}
+    </div>
   );
 }
 

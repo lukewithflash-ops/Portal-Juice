@@ -1,5 +1,5 @@
 import "server-only";
-import { analyzeLeg, parlayMath, roughTitle, statFromMarket, thinReport, type GameResearch, type LegInput, type LegReport } from "@/lib/breakdown";
+import { analyzeLeg, normalizeStat, parlayMath, roughTitle, statFromMarket, thinReport, type GameResearch, type LegInput, type LegReport } from "@/lib/breakdown";
 import { matchReport, stubGame } from "@/lib/matchResearch";
 import { findPlayer } from "@/lib/slipRead";
 import { sportLeague } from "@/lib/sports";
@@ -54,6 +54,7 @@ export async function runBreakdown(raw: unknown[]): Promise<{ reports: LegReport
         const kind = sportLeague(l.league)?.kind;
         if (kind === "tennis" || kind === "fight") return (await matchReport(l)) ?? thinReport(l, title, "ESPN has no data for that match", "Match");
         if (l.kind === "prop" && !l.stat && l.market) l.stat = statFromMarket(l.league, l.market) ?? undefined;
+        if (l.kind === "prop") l.stat = normalizeStat(l.league, l.stat, l.market);
         if (!l.gameId) {
           // Manual leg: find the player by name across every league and read the game log.
           if (l.kind !== "prop" || !l.athleteName) return thinReport(l, title, "no game to read for this leg");
@@ -63,6 +64,7 @@ export async function runBreakdown(raw: unknown[]): Promise<{ reports: LegReport
           l.athleteId = hit.id;
           l.athleteName = hit.name;
           if (!l.stat && l.market) l.stat = statFromMarket(hit.league, l.market) ?? undefined;
+          l.stat = normalizeStat(hit.league, l.stat, l.market);
           if (!l.stat) return thinReport(l, title, `we can't read "${l.market ?? "that stat"}" from a game log`);
           const p = await researchPlayer(hit.league, hit.id, l.stat);
           return analyzeLeg(l, stubGame(hit.league, "No game in the next few days"), p);
@@ -97,6 +99,13 @@ export async function runBreakdown(raw: unknown[]): Promise<{ reports: LegReport
       }
     })
   );
+  // Stamp every report with its game's state, so a live game never reads "closer to game time".
+  for (let i = 0; i < reports.length; i++) {
+    const l = legs[i];
+    if (!l.gameId || reports[i].gameState) continue;
+    const g = await games.get(`${l.league}/${l.gameId}`)?.catch(() => null);
+    if (g) reports[i] = { ...reports[i], gameState: g.state, gameStart: g.start };
+  }
   const good = reports;
   return { reports, parlay: good.length ? parlayMath(good) : null };
 }

@@ -130,6 +130,19 @@ export type Fact = { label: string; value: string };
 export type Point = { text: string; weight: number };
 export type Lean = "strong" | "good" | "neutral" | "bad" | "none";
 
+export type RateCount = { hit: number; n: number };
+export type PropRates = {
+  line: number;
+  pick: "over" | "under";
+  l5: RateCount | null;
+  l10: RateCount | null;
+  l20: RateCount | null;
+  vsOpp: (RateCount & { opp: string }) | null;
+  season: { avg: number; median: number | null; n: number } | null;
+  /** Opponent rank allowing a stat that matches this one. Null when ESPN has no such team number. */
+  oppRank: { text: string; rank: number; of: number } | null;
+};
+
 export type LegReport = {
   /** Free accounts: how many reasons past the first three were held back for VIP. */
   hidden?: { pros: number; cons: number };
@@ -156,6 +169,15 @@ export type LegReport = {
   sample?: number | null;
   /** The player on a prop leg (ESPN athlete id when known). */
   player?: { name: string; id: string | null };
+  /** One line from the numbers: hit rates and average against the line. Prop legs only. */
+  read?: string;
+  /** Prop legs: the player's own numbers for this exact stat, from his ESPN game log. */
+  rates?: PropRates;
+  /** Game state when the report was made, so the card never says "closer to game time" for a live game. */
+  gameState?: "pre" | "in" | "post";
+  gameStart?: string;
+  /** Prop legs: the line and the stat's display name. */
+  statName?: string;
   /** Prop legs: what the last-10 hit-rate chip asks for. */
   heat?: { athleteId: string; stat: string; line: number; under: boolean };
 };
@@ -184,6 +206,16 @@ const EXTRA_LABEL: Record<string, string> = {
   turnovers: "Turnovers",
   shotsOnTarget: "Shots on target",
   totalGoals: "Goals",
+  totalTackles: "Tackles",
+  soloTackles: "Solo tackles",
+  assistTackles: "Assisted tackles",
+  sacks: "Sacks",
+  stuffs: "Tackles for loss",
+  passesDefended: "Passes defended",
+  totalKickingPoints: "Kicking points",
+  extraPointsMade: "Extra points made",
+  longFieldGoalMade: "Longest field goal",
+  saves: "Saves",
   pra: "Pts + reb + ast",
   points: "Points",
   totalRebounds: "Rebounds",
@@ -243,6 +275,13 @@ STAT_OPTIONS.nfl = [
     .filter((k) => !STAT_OPTIONS.nfl.some((o) => o.key === k))
     .map((key) => ({ key, label: EXTRA_LABEL[key] })),
 ];
+STAT_OPTIONS.nfl = [
+  ...STAT_OPTIONS.nfl,
+  ...["totalTackles", "soloTackles", "assistTackles", "sacks", "stuffs", "passesDefended", "fieldGoalsMade", "totalKickingPoints", "extraPointsMade", "longFieldGoalMade"]
+    .filter((k) => !STAT_OPTIONS.nfl.some((o) => o.key === k))
+    .map((key) => ({ key, label: EXTRA_LABEL[key] })),
+];
+STAT_OPTIONS.nhl = [...STAT_OPTIONS.nhl, { key: "saves", label: "Saves" }];
 STAT_OPTIONS.nba = [
   ...STAT_OPTIONS.nba,
   ...["pr", "pa", "ra", "stocks", "turnovers", "fantasy"].filter((k) => !STAT_OPTIONS.nba.some((o) => o.key === k)).map((key) => ({ key, label: EXTRA_LABEL[key] })),
@@ -256,6 +295,15 @@ export function statLabel(league: string, key: string | undefined): string {
   return STAT_OPTIONS[league]?.find((s) => s.key === key)?.label ?? (key ? EXTRA_LABEL[key] : undefined) ?? key ?? "Stat";
 }
 
+const FOOTBALL_LEAGUES = new Set(["nfl", "ncaaf"]);
+
+/** A saved stat key that is wrong for the sport (soccer "goals" on a football slip) becomes the right one. */
+export function normalizeStat(league: string, stat: string | undefined, market?: string): string | undefined {
+  if (!stat) return stat;
+  if (FOOTBALL_LEAGUES.has(league) && (stat === "totalGoals" || stat === "goals")) return statFromMarket(league, market && market.trim() ? market : "field goals made") ?? "fieldGoalsMade";
+  return stat;
+}
+
 /** Map an ESPN prop market name to a stat key. */
 export function statFromMarket(league: string, market: string): string | null {
   const m = market.toLowerCase();
@@ -263,6 +311,19 @@ export function statFromMarket(league: string, market: string): string | null {
   if (periodOf(m)) return null;
   // Two-pointers (FG minus 3PT) have no log key: never let "pointers" fall through to points.
   if (/two[- ]?pointers?|\b2[- ]?p(oin)?t|\b2p[am]\b|\btwos\b/.test(m)) return null;
+  // Football defense and kicking. "Goals" on a football slip is a kicker's field goals, never team scoring.
+  if (FOOTBALL_LEAGUES.has(league)) {
+    if (/solo tackle|solo tkl/.test(m)) return "soloTackles";
+    if (/assist(ed)? tackle|tackle assist/.test(m)) return "assistTackles";
+    if (/tackles? for (a )?loss|\btfls?\b/.test(m)) return "stuffs";
+    if (/tackle|\btkls?\b/.test(m)) return "totalTackles";
+    if (/\bsacks?\b/.test(m)) return "sacks";
+    if (/passes? defended|pass deflection|\bpd\b/.test(m)) return "passesDefended";
+    if (/kicking points|kicker points|kicking pts/.test(m)) return "totalKickingPoints";
+    if (/extra points?|\bxps?\b|\bpats?\b/.test(m)) return "extraPointsMade";
+    if (/longest.*(field goal|\bfg\b)/.test(m)) return "longFieldGoalMade";
+    if (/field goals? made|\bfgm?\b|\bgoals?\b|^field goals?$/.test(m) && !/attempt|\bfga\b/.test(m)) return "fieldGoalsMade";
+  }
   if (/points.*rebounds.*assists|pts.*reb.*ast|\bpra\b/.test(m)) return "pra";
   // Combos, longest plays, and fantasy scores: computed per game from the log.
   if (/fantasy/.test(m)) return "fantasy";
@@ -474,6 +535,17 @@ export const PENDING_BREAKDOWN = "Breakdown updates closer to game time";
 
 export type BreakdownView = "full" | "facts" | "pending";
 
+/** What to print when a leg has no numbers. "Closer to game time" only while the game is still hours away. */
+export function pendingMessage(r: Pick<LegReport, "gameState" | "gameStart" | "facts">, now = Date.now()): string {
+  const start = r.gameStart ? Date.parse(r.gameStart) : NaN;
+  const soon = Number.isFinite(start) && start - now < 3 * 3600_000;
+  if (r.gameState === "in" || r.gameState === "post" || soon) {
+    const why = r.facts[0]?.value?.replace(/^Not enough data:\s*/i, "");
+    return why ? `No breakdown numbers from ESPN for this leg: ${why}` : "ESPN has no numbers for this leg.";
+  }
+  return PENDING_BREAKDOWN;
+}
+
 export function breakdownView(r: Pick<LegReport, "pros" | "cons" | "facts">): BreakdownView {
   if (r.pros.length || r.cons.length) return "full";
   const useful = r.facts.some((f) => f.value && !/^Not enough data/i.test(f.value) && !/^Add a line/.test(f.value));
@@ -661,17 +733,13 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
   const label = statLabel(g.league, input.stat);
   const title = `${input.athleteName ?? p?.name ?? "Player"} ${pick === "over" ? "over" : "under"} ${line ?? ""} ${/[A-Z]{2}|\(/.test(label) ? label : label.toLowerCase()}`.replace(/\s+/g, " ").trim();
   const who = input.athleteName ?? p?.name;
-  const base: Omit<LegReport, "score" | "lean" | "facts" | "pros" | "cons"> = { player: who ? { name: who, id: input.athleteId ?? null } : undefined, pickWord: pick, title, sub: g.label, league: g.league, gameId: g.id, sameGameKey: `${g.league}/${g.id}`, implied: input.odds != null ? implied(input.odds) : null, odds: input.odds ?? null, mark: { abbr: p?.team ?? "", img: p?.headshot ?? null, logo: false }, heat: input.athleteId && input.stat && line != null ? { athleteId: input.athleteId, stat: input.stat, line, under: pick === "under" } : undefined };
+  const base: Omit<LegReport, "score" | "lean" | "facts" | "pros" | "cons"> = { player: who ? { name: who, id: input.athleteId ?? null } : undefined, pickWord: pick, title, sub: g.label, league: g.league, gameId: g.id, sameGameKey: `${g.league}/${g.id}`, implied: input.odds != null ? implied(input.odds) : null, odds: input.odds ?? null, mark: { abbr: p?.team ?? "", img: p?.headshot ?? null, logo: false }, heat: input.athleteId && input.stat && line != null ? { athleteId: input.athleteId, stat: input.stat, line, under: pick === "under" } : undefined, gameState: g.state, gameStart: g.start, statName: label };
   if (!p || !p.games.length) {
+    // No player log: say so. Team scoring is never a stand-in for a player's own stat.
+    facts.push({ label: "Game log", value: `Not enough data: ESPN has no ${label.toLowerCase()} game log for ${who ?? "this player"}` });
     if (input.odds != null) facts.push({ label: "Price", value: `${fmtOdds(input.odds)} implies ${pct(implied(input.odds))} to hit` });
-    for (const t of [g.away, g.home]) {
-      if (!t.id) continue;
-      const bits = [t.record ? `${t.record}` : null, t.form.length ? `last ${t.form.length}: ${t.form.map((f) => f.result).join("")}` : null, t.ppg ? `${t.ppg.value} scored per game` : null, t.papg ? `${t.papg.value} allowed per game (${ord(t.papg.rank)} fewest of ${t.papg.of})` : null].filter(Boolean);
-      if (bits.length) facts.push({ label: t.abbr, value: bits.join(" · ") });
-    }
     const listed = [...g.home.injuries, ...g.away.injuries].find((i) => who && i.name.toLowerCase() === who.toLowerCase());
     if (listed) cons.push({ text: `${who} is on the ESPN injury report (${listed.status})`, weight: /out/i.test(listed.status) ? -3 : -1 });
-    if (!facts.length && !pros.length && !cons.length) facts.push({ label: "Game log", value: "Not enough data: ESPN has no game log for this player and stat" });
     return finalize({ ...base, facts, pros, cons });
   }
   if (line == null) {
@@ -733,6 +801,7 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
     }
   }
   // 5. Opponent defense against this stat.
+  let oppRank: PropRates["oppRank"] = null;
   if (opp) {
     const key = input.stat ?? "";
     const pos = (p.position ?? "").toUpperCase();
@@ -740,7 +809,9 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
     const tdStat = /anytimeTd|rushRecTd|rushingTouchdowns|receivingTouchdowns|passingTouchdowns/.test(key);
     const rushTd = key === "rushingTouchdowns" || ((key === "anytimeTd" || key === "rushRecTd") && /^RB|HB|FB/.test(pos));
     const passTd = key === "receivingTouchdowns" || key === "passingTouchdowns" || ((key === "anytimeTd" || key === "rushRecTd") && !rushTd);
-    const allowed =
+    // Tackles, sacks and kicking have no team-level number on ESPN: a points-allowed rank would be a stand-in, so none is shown.
+    const noTeamProxy = football && /totalTackles|soloTackles|assistTackles|sacks|stuffs|passesDefended|fieldGoalsMade|totalKickingPoints|extraPointsMade|longFieldGoalMade/.test(key);
+    const allowed = noTeamProxy ? null :
       rushTd && opp.rushTdAllowed ? { r: opp.rushTdAllowed, what: "rush TDs" } :
       passTd && opp.passTdAllowed ? { r: opp.passTdAllowed, what: "pass TDs" } :
       tdStat && opp.papg ? { r: opp.papg, what: football ? "points" : "scores" } :
@@ -754,6 +825,7 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
     if (allowed?.r) {
       const { value, rank, of } = allowed.r;
       facts.push({ label: `${opp.abbr} defense`, value: `${value} ${allowed.what} allowed per game (${ord(rank)} fewest of ${of})` });
+      oppRank = { text: `${opp.abbr} allows ${value} ${allowed.what} per game (${ord(rank)} fewest of ${of})`, rank, of };
       const tough = rank <= Math.ceil(of / 3);
       const soft = rank > of - Math.ceil(of / 3);
       const pitcherStat = key === "strikeouts" || key === "earnedRuns";
@@ -853,7 +925,24 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
   const oppOut = (opp?.injuries ?? []).filter((i) => /^out$/i.test(i.status));
   if (oppOut.length) facts.push({ label: `${opp?.abbr} out`, value: oppOut.slice(0, 5).map((i) => i.name).join(", ") });
   if (oppOut.length >= 3) push(over, `${oppOut.length} ${opp?.abbr} players out (${oppOut.slice(0, 2).map((i) => i.name).join(", ")})`);
-  return finalize({ ...base, facts, pros, cons });
+  // The player's own numbers for this exact stat, in one place.
+  const rc = (xs: number[]): RateCount | null => (xs.length >= 3 ? { hit: hitCount(xs, line, pick).hit, n: xs.length } : null);
+  const l5 = rc(vals.slice(0, 5));
+  const l10 = rc(vals.slice(0, 10));
+  const l20 = vals.length > 10 ? rc(vals.slice(0, 20)) : null;
+  const metV = opp ? p.games.filter((x) => x.opp && (x.opp === opp.abbr || x.opp === opp.name)).map((x) => x.value) : [];
+  const vsOpp = opp && metV.length ? { opp: opp.abbr, hit: hitCount(metV, line, pick).hit, n: metV.length } : null;
+  const seasonAvg = vals.length >= 3 ? { avg: avg(vals), median: median(vals), n: vals.length } : null;
+  const fmtRate = (x: RateCount | null, k: string) => (x ? `${k} ${x.hit}/${x.n}` : null);
+  const rateText = [fmtRate(l5, "L5"), fmtRate(l10, "L10"), fmtRate(l20, `L${l20?.n ?? 20}`), vsOpp ? `vs ${vsOpp.opp} ${vsOpp.hit}/${vsOpp.n}` : null].filter(Boolean).join(" · ");
+  if (rateText) facts.unshift({ label: `Hit rate (${word.toLowerCase()} ${line})`, value: rateText });
+  const readBits: string[] = [];
+  const head = l10 ?? l5;
+  if (head) readBits.push(`${word} ${line} ${label.toLowerCase()} hit ${head.hit} of the last ${head.n}${l10 && l5 ? ` (L5 ${l5.hit}/${l5.n})` : ""}`);
+  if (seasonAvg) readBits.push(`season avg ${seasonAvg.avg} is ${seasonAvg.avg > line ? "above" : seasonAvg.avg < line ? "below" : "right at"} the line`);
+  if (vsOpp) readBits.push(`${vsOpp.hit}/${vsOpp.n} against ${vsOpp.opp}`);
+  const read = readBits.length ? `${readBits.join("; ")}.` : undefined;
+  return finalize({ ...base, facts, pros, cons, read, rates: { line, pick, l5, l10, l20, vsOpp, season: seasonAvg, oppRank } });
 }
 
 /** A leg we could not research. It still shows, so the rest of the parlay breaks down. */

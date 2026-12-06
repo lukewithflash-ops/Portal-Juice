@@ -1,6 +1,6 @@
 /** "Our lean" for one game: the strongest of moneyline, spread, and total by the breakdown engine. Pure. */
 import { factorCheck, factorCtxFromGame } from "@/lib/whyCore";
-import { analyzeLeg, PENDING_BREAKDOWN, type GameResearch, type LegInput, type LegReport } from "@/lib/breakdown";
+import { analyzeLeg, pendingMessage, type GameResearch, type LegInput, type LegReport } from "@/lib/breakdown";
 import { buildWhyLean, type WhyLeanView } from "@/lib/whyLean";
 import { legEdge } from "@/lib/pickEdge";
 
@@ -29,9 +29,9 @@ export function leanCandidates(g: GameResearch): LegInput[] {
 }
 
 export function chooseLean(g: GameResearch | null): GameLean {
-  if (!g) return { kind: "none", reason: PENDING_BREAKDOWN };
+  if (!g) return { kind: "none", reason: pendingMessage({ facts: [] }) };
   const legs = leanCandidates(g);
-  if (!legs.length) return { kind: "none", reason: PENDING_BREAKDOWN };
+  if (!legs.length) return { kind: "none", reason: pendingMessage({ gameState: g.state, gameStart: g.start, facts: [] }) };
   // Injuries (key = ESPN game leader) and open-to-now line move: a hard flag drops that side.
   const ctx = factorCtxFromGame(g);
   const rows = legs
@@ -52,7 +52,7 @@ export function chooseLean(g: GameResearch | null): GameLean {
     return b.report.score - a.report.score || (b.ev.edge ?? -99) - (a.ev.edge ?? -99) || n(b.report) - n(a.report);
   });
   const best = rows[0];
-  if (n(best.report) < 2) return { kind: "none", reason: PENDING_BREAKDOWN };
+  if (n(best.report) < 2) return { kind: "none", reason: pendingMessage({ gameState: g.state, gameStart: g.start, facts: [] }) };
   if (best.report.score <= 0) return { kind: "none", reason: "No side stands out by the numbers." };
   const points = [
     ...best.report.pros.map((p) => ({ ...p, pro: true })),
