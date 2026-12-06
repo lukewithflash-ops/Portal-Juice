@@ -6,6 +6,7 @@ import SyncAgent from "@/components/SyncAgent";
 import { PrefsProvider } from "@/components/Prefs";
 import NotifyBanner from "@/components/NotifyBanner";
 import SiteHeader from "@/components/SiteHeader";
+import { Analytics } from "@vercel/analytics/next";
 import LiveBanner from "@/components/LiveBanner";
 import ChromeVars from "@/components/ChromeVars";
 import PortalWipe from "@/components/PortalWipe";
@@ -99,6 +100,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             {process.env.PJ_COINS === "1" ? <ThemeApply /> : null}
           </LiveHubProvider>
         </PrefsProvider>
+        {/* Vercel Web Analytics: page views and visitors, including inside the iOS app's web view. */}
+        <Analytics />
       </body>
     </html>
   );
