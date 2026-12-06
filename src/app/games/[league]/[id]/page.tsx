@@ -16,6 +16,8 @@ import WhyPanel from "@/components/WhyPanel";
 import { GamePageSplits } from "@/components/SplitBars";
 import WinBar from "@/components/WinBar";
 import { winPct } from "@/lib/winPct";
+import GameBreakdown from "@/components/GameBreakdown";
+import { gameBreakdown } from "@/lib/gameBreakdown";
 
 export const revalidate = 60;
 
@@ -51,6 +53,7 @@ export default async function GamePage({ params }: { params: Promise<Params> }) 
     awayMl: game.price?.awayMl,
     drawMl: game.price?.drawMl,
   });
+  const bd = game.state === "post" ? null : await gameBreakdown(league, id).catch(() => null);
   return (
     <>
       <p className="mb-3 text-[11px]">
@@ -76,6 +79,11 @@ export default async function GamePage({ params }: { params: Promise<Params> }) 
       {win ? (
         <div className="mb-4 max-w-xl">
           <WinBar win={win} away={game.away.abbr} home={game.home.abbr} awayColor={game.away.color} awayAlt={game.away.alt} homeColor={game.home.color} />
+        </div>
+      ) : null}
+      {bd ? (
+        <div id="bd" className="mb-4 max-w-xl scroll-mt-20">
+          <GameBreakdown b={bd} />
         </div>
       ) : null}
       {game.state === "pre" ? (

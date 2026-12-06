@@ -29,6 +29,8 @@ export type InjuryRow = {
   team: string;
   name: string;
   status: string;
+  /** Position abbreviation (QB, WR, PG...) when ESPN sent it. */
+  pos?: string | null;
   headshot: string | null;
 };
 
@@ -64,6 +66,8 @@ export type PropDraft = {
 export type GameDetail = {
   venue: string | null;
   weather: string | null;
+  /** Raw ESPN forecast numbers (temperature, precipitation chance %, gust), when sent. */
+  wx?: { temp: number | null; precip: number | null; gust: number | null } | null;
   officials: string | null;
   form: FormRow[];
   leaders: LeaderRow[];
@@ -239,7 +243,7 @@ export function parseSummaryDetail(data: unknown, leagueLabel: string): GameDeta
       const name = str(athlete.displayName) || str(athlete.fullName);
       const status = str(inj.status);
       if (!name || !status) continue;
-      injuries.push({ team, name, status, headshot: headshot(athlete) });
+      injuries.push({ team, name, status, pos: str(asDict(athlete.position).abbreviation) || null, headshot: headshot(athlete) });
     }
   }
 
@@ -304,6 +308,11 @@ export function parseSummaryDetail(data: unknown, leagueLabel: string): GameDeta
   return {
     venue: parseVenue(info),
     weather: parseWeather(info),
+    wx: (() => {
+      const w = asDict(info.weather);
+      const o = { temp: finiteNumber(w.temperature), precip: finiteNumber(w.precipitation), gust: finiteNumber(w.gust) };
+      return o.temp === null && o.precip === null && o.gust === null ? null : o;
+    })(),
     officials: officials.length ? officials.join(", ") : null,
     form,
     leaders,

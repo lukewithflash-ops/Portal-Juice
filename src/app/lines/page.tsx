@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import PageHeader from "@/components/PageHeader";
 import { BestStrip, BEST_NOTE } from "@/components/BestLists";
 import GamesBoard from "@/components/GamesBoard";
+import { Suspense } from "react";
 import Link from "next/link";
 import { biggestMoves, hotTrends, marketFavorites } from "@/lib/best";
 import LineBoard from "@/components/LineBoard";
@@ -12,6 +13,7 @@ import VipStrip from "@/components/VipStrip";
 import { portalPickToday } from "@/lib/portalPickStore";
 import { OwnerPickPanel } from "@/components/OwnerPickPanel";
 import WatchTonight from "@/components/WatchTonight";
+import SlateBreakdown from "@/components/SlateBreakdown";
 import { ownerSlot } from "@/lib/ownerPickStore";
 import { currentUser } from "@/lib/auth";
 import { vipState } from "@/lib/vipAccess";
@@ -39,6 +41,9 @@ export default async function LinesPage() {
   return (
     <>
 <PageHeader title="Lines" sub="Where the number moved. Tap one for its history." />
+      <Suspense fallback={null}>
+        <SlateBreakdown />
+      </Suspense>
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <OwnerPickPanel slot="free" view={opFree} />
         <OwnerPickPanel slot="vip" view={opVip} locked={!isVip} />
