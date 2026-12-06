@@ -84,8 +84,14 @@ function shortMarket(m: string): string {
   return t.toLowerCase();
 }
 
+/** A football slip's "goals" is a kicker's field goals made, never soccer or hockey goals. */
+export function withFootballMarket(pick: Pick): Pick {
+  return (pick.league === "nfl" || pick.league === "ncaaf") && /^goals?$/i.test((pick.market ?? "").trim()) ? { ...pick, market: "Field Goals Made" } : pick;
+}
+
 /** Leg plus its chance to hit (see chance.ts). */
-export function legFromPick(pick: Pick, snap: LiveSnap | null, prevValue: number | null = null): Leg | null {
+export function legFromPick(rawPick: Pick, snap: LiveSnap | null, prevValue: number | null = null): Leg | null {
+  const pick = withFootballMarket(rawPick);
   const leg = legCore(pick, snap, prevValue);
   if (!leg) return leg;
   // The chance model is built on full-game pace; a one-period leg shows its meter without a chance.
@@ -208,7 +214,19 @@ export type SlipLive = {
   hit: number;
   total: number;
   missed: number;
+  /** Games on, leg not decided yet. */
+  live: number;
+  /** Leg that can no longer hit (missed). */
+  dead: number;
+  /** Game not started. */
+  toPlay: number;
 };
+
+/** One word per leg for the slip header and chips. */
+export type LegState = "hit" | "live" | "dead" | "toPlay";
+export function legState(l: { status: Leg["status"] }): LegState {
+  return l.status === "cleared" ? "hit" : l.status === "missed" ? "dead" : l.status === "waiting" ? "toPlay" : "live";
+}
 
 /** Legs grouped into slips, in first-seen order. */
 export function groupSlips(legs: Leg[]): SlipLive[] {
@@ -224,6 +242,9 @@ export function groupSlips(legs: Leg[]): SlipLive[] {
     hit: list.filter((l) => l.status === "cleared").length,
     total: list.length,
     missed: list.filter((l) => l.status === "missed").length,
+    live: list.filter((l) => legState(l) === "live").length,
+    dead: list.filter((l) => legState(l) === "dead").length,
+    toPlay: list.filter((l) => legState(l) === "toPlay").length,
   }));
 }
 

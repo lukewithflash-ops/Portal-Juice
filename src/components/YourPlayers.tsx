@@ -8,7 +8,7 @@ import { ChanceBadge } from "@/components/LegMeter";
 import { EntrySlip } from "@/components/EntrySlip";
 import { CHANCE_NOTE, combinedChance, liveTeamChance, playedShare, pregameChance, type Chance } from "@/lib/chance";
 import { sportOf } from "@/lib/legPick";
-import { legFromPick, TONE_COLOR, type Leg } from "@/lib/motivation";
+import { groupSlips, legFromPick, TONE_COLOR, type Leg } from "@/lib/motivation";
 import { addPick, getPicks, getServerPicks, subscribe } from "@/lib/pickStore";
 import { clockSpan } from "@/lib/tracker";
 import { shortName, tagPlayers } from "@/lib/yourPlayers";
@@ -206,7 +206,7 @@ export function BetsDock({ variant }: { variant: "bar" | "side" }) {
               <EntrySlip
                 title="Your picks in this game"
                 compact={!side}
-                slip={{ key: `game-${gameId}`, legs, total: legs.length, hit: legs.filter((l) => l.status === "cleared").length, missed: legs.filter((l) => l.status === "missed").length }}
+                slip={groupSlips(legs.map((l) => ({ ...l, slipKey: `game-${gameId}` })))[0]}
                 snaps={{ [`${league}/${gameId}`]: snap }}
               />
             </li>

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { gameRoute } from "@/lib/gameRoute";
 import { headshotFor } from "@/lib/faces";
 import type { LivePlayer, LiveSnap } from "@/lib/live";
-import type { Leg, SlipLive } from "@/lib/motivation";
+import { legState, type Leg, type LegState, type SlipLive } from "@/lib/motivation";
 import { playerByName } from "@/lib/tracker";
 import { sportLeague } from "@/lib/sports";
 
@@ -22,6 +22,39 @@ function statusText(s: LiveSnap | undefined): { text: string; live: boolean } {
 function teamOf(snap: LiveSnap | undefined, p: LivePlayer | null): string | null {
   if (!snap || !p) return null;
   return snap.boxes.find((b) => b.players.some((x) => x.id === p.id))?.abbr ?? null;
+}
+
+const STATE_UI: Record<LegState, { word: string; color: string }> = {
+  hit: { word: "HIT", color: "#a3ff3c" },
+  live: { word: "LIVE", color: "#facc15" },
+  dead: { word: "DEAD", color: "var(--minus)" },
+  toPlay: { word: "TO PLAY", color: "#a1a1aa" },
+};
+
+/** Slip header: legs hit / live / dead at a glance, with a segmented bar. */
+function SlipTally({ slip }: { slip: SlipLive }) {
+  const parts: { k: LegState; n: number }[] = [
+    { k: "hit", n: slip.hit },
+    { k: "live", n: slip.live },
+    { k: "dead", n: slip.dead },
+    { k: "toPlay", n: slip.toPlay },
+  ];
+  return (
+    <div className="px-3 pt-1.5" data-testid="slip-tally" aria-label={`${slip.hit} hit, ${slip.live} live, ${slip.dead} dead, ${slip.toPlay} to play`}>
+      <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+        {parts.filter((p) => p.n > 0).map((p) => (
+          <span key={p.k} className="h-full transition-[flex] duration-500" style={{ flex: p.n, background: STATE_UI[p.k].color, opacity: p.k === "toPlay" ? 0.35 : 1 }} />
+        ))}
+      </div>
+      <div className="mt-1 flex flex-wrap gap-x-3 text-[11px] font-black uppercase tracking-wider tabular">
+        {parts.filter((p) => p.n > 0 || p.k !== "toPlay").map((p) => (
+          <span key={p.k} style={{ color: p.n ? STATE_UI[p.k].color : "#52525b" }}>
+            {p.n} {STATE_UI[p.k].word.toLowerCase()}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function LegRow({ leg, snap }: { leg: Leg; snap: LiveSnap | undefined }) {
@@ -42,6 +75,16 @@ function LegRow({ leg, snap }: { leg: Leg; snap: LiveSnap | undefined }) {
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-black text-white">{leg.name}</div>
           {meta ? <div className="truncate text-[11px] text-zinc-400">{meta}</div> : null}
+          <div className="mt-0.5 flex items-center gap-1.5 text-[12px] font-black tabular" data-testid="leg-progress" data-state={legState(leg)}>
+            <span className="rounded px-1 py-px text-[9px] tracking-wider text-black" style={{ background: STATE_UI[legState(leg)].color }}>{STATE_UI[legState(leg)].word}</span>
+            <span className="truncate" style={{ color: STATE_UI[legState(leg)].color }}>
+              {leg.value !== null
+                ? `${Math.round(leg.value * 100) / 100} / ${leg.lineText ?? leg.line} ${leg.market.replace(/\s*\(.*\)\s*/, "")}${leg.toGo ? ` · ${leg.toGo} to go` : ""}`
+                : leg.status === "no-match"
+                  ? "no stat yet"
+                  : `${lastWord(leg.name)} ${leg.side === "Over" ? "over" : "under"} ${leg.lineText ?? leg.line}`}
+            </span>
+          </div>
         </div>
         <div className="flex-none rounded-lg border border-purple-300/25 bg-black/40 px-2.5 py-1.5 text-center">
           <div className="tabular text-sm font-black text-white">
@@ -60,6 +103,11 @@ function LegRow({ leg, snap }: { leg: Leg; snap: LiveSnap | undefined }) {
       </div>
     </li>
   );
+}
+
+function lastWord(n: string) {
+  const w = n.trim().split(/\s+/);
+  return w.length > 1 ? w.slice(1).join(" ") : n;
 }
 
 function lastName(n: string) {
@@ -81,9 +129,10 @@ export function EntrySlip({ slip, snaps, compact = false, title }: { slip: SlipL
       <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
         <div className="font-display text-[11px] font-black uppercase tracking-[0.18em] text-purple-200">{title ?? `${slip.total}-Pick entry`}</div>
         <div className="tabular text-[11px] font-bold text-zinc-400">
-          {slip.hit} hit{slip.missed ? ` · ${slip.missed} missed` : ""}
+          {slip.hit}/{slip.total}
         </div>
       </div>
+      <SlipTally slip={slip} />
       {!compact ? (
         <div className="mt-1 flex border-b border-white/10 text-sm font-bold" role="tablist">
           {(["entry", "pulse"] as const).map((t) => (
