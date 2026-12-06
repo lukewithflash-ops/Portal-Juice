@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import PageHeader from "@/components/PageHeader";
 import { BestStrip, BEST_NOTE } from "@/components/BestLists";
 import GamesBoard from "@/components/GamesBoard";
-import { Suspense } from "react";
 import Link from "next/link";
 import { biggestMoves, hotTrends, marketFavorites } from "@/lib/best";
 import LineBoard from "@/components/LineBoard";
@@ -13,7 +12,6 @@ import VipStrip from "@/components/VipStrip";
 import { portalPickToday } from "@/lib/portalPickStore";
 import { OwnerPickPanel } from "@/components/OwnerPickPanel";
 import WatchTonight from "@/components/WatchTonight";
-import SlateBreakdown from "@/components/SlateBreakdown";
 import { ownerSlot } from "@/lib/ownerPickStore";
 import { currentUser } from "@/lib/auth";
 import { vipState } from "@/lib/vipAccess";
@@ -41,13 +39,22 @@ export default async function LinesPage() {
   return (
     <>
 <PageHeader title="Lines" sub="Where the number moved. Tap one for its history." />
-      <Suspense fallback={null}>
-        <SlateBreakdown />
-      </Suspense>
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <OwnerPickPanel slot="free" view={opFree} />
         <OwnerPickPanel slot="vip" view={opVip} locked={!isVip} />
       </div>
+      <section className="mb-4 grid grid-cols-2 gap-3" data-testid="breakdown-entry" aria-label="Breakdown tools">
+        <Link href="/breakdown#parlay" data-testid="parlay-entry" className="block rounded-2xl border border-[color:var(--gold)]/30 bg-[color:var(--gold)]/[0.06] px-4 py-3 active:opacity-80">
+          <p className="text-[14px] font-bold text-white">Parlay Breakdown</p>
+          <p className="text-[12px] leading-4 text-zinc-400">Real hit chance, fair multiplier, weakest leg.</p>
+          <span className="mt-1 block text-[12px] font-semibold text-[color:var(--gold)]">Open →</span>
+        </Link>
+        <Link href="/breakdown#slate" data-testid="slate-entry" className="block rounded-2xl border border-[color:var(--gold)]/30 bg-[color:var(--gold)]/[0.06] px-4 py-3 active:opacity-80">
+          <p className="text-[14px] font-bold text-white">Slate Breakdown</p>
+          <p className="text-[12px] leading-4 text-zinc-400">Sharp leans, line moves, weather, injuries.</p>
+          <span className="mt-1 block text-[12px] font-semibold text-[color:var(--gold)]">Open →</span>
+        </Link>
+      </section>
       <p className="mb-4 flex justify-end gap-4 text-[12px]"><Link href="/rich" className="font-semibold text-[color:var(--portal-green)]" data-testid="rich-entry">Rich&apos;s Picks →</Link><Link href="/record" className="font-semibold text-[color:var(--gold)]">Official record →</Link></p>
       <div className="mb-4">
         <PortalPickPanel pick={portal.pick} record={portal.record} tracked={portal.tracked} compact />

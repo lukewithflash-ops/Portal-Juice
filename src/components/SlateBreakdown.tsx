@@ -26,12 +26,18 @@ function Col({ title, empty, children, n }: { title: string; empty: string; chil
   );
 }
 
-/** Top of /lines: today's sharp leans, biggest line moves, weather games and key injuries. Same numbers as each game's Breakdown. */
-export default async function SlateBreakdown() {
+/** On /breakdown: today's sharp leans, biggest line moves, weather games and key injuries. Same numbers as each game's Breakdown. */
+export default async function SlateBreakdown({ standalone = false }: { standalone?: boolean } = {}) {
+  const none = standalone ? (
+    <section className="foil-tile mb-4 p-4" aria-label="Slate breakdown" data-testid="slate-breakdown">
+      <h2 className="text-[13px] font-black uppercase tracking-[0.2em] text-[color:var(--gold)]">Slate Breakdown</h2>
+      <p className="mt-1 text-[12px] text-zinc-400">No games before tip with posted splits, moves, weather or injuries right now. Check back closer to the slate.</p>
+    </section>
+  ) : null;
   const d = await slateBreakdowns().catch(() => null);
-  if (!d || !d.items.length) return null;
+  if (!d || !d.items.length) return none;
   const r = rollup(d.items);
-  if (!r.sharp.length && !r.moves.length && !r.weather.length && !r.injuries.length) return null;
+  if (!r.sharp.length && !r.moves.length && !r.weather.length && !r.injuries.length) return none;
   const games = d.items.filter((b) => b.state === "pre").length;
   return (
     <section className="foil-tile mb-4 p-4" aria-label="Slate breakdown" data-testid="slate-breakdown">
