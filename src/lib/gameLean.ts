@@ -28,10 +28,12 @@ export function leanCandidates(g: GameResearch): LegInput[] {
   return out;
 }
 
+const NO_LINE = [{ label: "Lines", value: "Not enough data: no posted line or team form to read for this game yet" }];
+
 export function chooseLean(g: GameResearch | null): GameLean {
-  if (!g) return { kind: "none", reason: pendingMessage({ facts: [] }) };
+  if (!g) return { kind: "none", reason: pendingMessage({ facts: NO_LINE }) };
   const legs = leanCandidates(g);
-  if (!legs.length) return { kind: "none", reason: pendingMessage({ gameState: g.state, gameStart: g.start, facts: [] }) };
+  if (!legs.length) return { kind: "none", reason: pendingMessage({ gameState: g.state, gameStart: g.start, facts: NO_LINE }) };
   // Injuries (key = ESPN game leader) and open-to-now line move: a hard flag drops that side.
   const ctx = factorCtxFromGame(g);
   const rows = legs
@@ -52,7 +54,7 @@ export function chooseLean(g: GameResearch | null): GameLean {
     return b.report.score - a.report.score || (b.ev.edge ?? -99) - (a.ev.edge ?? -99) || n(b.report) - n(a.report);
   });
   const best = rows[0];
-  if (n(best.report) < 2) return { kind: "none", reason: pendingMessage({ gameState: g.state, gameStart: g.start, facts: [] }) };
+  if (n(best.report) < 2) return { kind: "none", reason: pendingMessage({ gameState: g.state, gameStart: g.start, facts: NO_LINE }) };
   if (best.report.score <= 0) return { kind: "none", reason: "No side stands out by the numbers." };
   const points = [
     ...best.report.pros.map((p) => ({ ...p, pro: true })),

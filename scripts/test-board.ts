@@ -1267,7 +1267,7 @@ t("our lean: picks the strongest side, or says not enough data", () => {
   assert.equal(leanCandidates(leanGame()).length, 6);
   const thin = chooseLean(leanGame());
   assert.equal(thin.kind, "none");
-  if (thin.kind === "none") assert.match(thin.reason, /Breakdown updates closer to game time|No side stands out/);
+  if (thin.kind === "none") assert.match(thin.reason, /Breakdown updates closer to game time|No breakdown numbers from ESPN|No side stands out/);
   const g = leanGame();
   g.home.form = [1, 2, 3, 4, 5].map((i) => ({ result: "W" as const, pf: 30, pa: 14, opp: "X" + i }));
   g.away.form = [1, 2, 3, 4, 5].map((i) => ({ result: "L" as const, pf: 10, pa: 27, opp: "Y" + i }));

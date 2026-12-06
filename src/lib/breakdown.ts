@@ -173,7 +173,7 @@ export type LegReport = {
   read?: string;
   /** Prop legs: the player's own numbers for this exact stat, from his ESPN game log. */
   rates?: PropRates;
-  /** Game state when the report was made, so the card never says "closer to game time" for a live game. */
+  /** Game state when the report was made, so a live game never reads "closer to game time". */
   gameState?: "pre" | "in" | "post";
   gameStart?: string;
   /** Prop legs: the line and the stat's display name. */
@@ -541,7 +541,7 @@ export function pendingMessage(r: Pick<LegReport, "gameState" | "gameStart" | "f
   const soon = Number.isFinite(start) && start - now < 3 * 3600_000;
   if (r.gameState === "in" || r.gameState === "post" || soon) {
     const why = r.facts[0]?.value?.replace(/^Not enough data:\s*/i, "");
-    return why ? `No breakdown numbers from ESPN for this leg: ${why}` : "ESPN has no numbers for this leg.";
+    return why ? `No breakdown numbers from ESPN: ${why}` : "ESPN has no breakdown numbers for this one.";
   }
   return PENDING_BREAKDOWN;
 }
