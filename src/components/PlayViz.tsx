@@ -7,7 +7,7 @@
 import { useEffect, useRef } from "react";
 import type { VizSpec } from "@/lib/playViz";
 import { bannerSpot, calloutFor, cameraFor, type Callout } from "@/lib/broadcast";
-import { useCam } from "@/components/camCtx";
+import { useCam, useViewW } from "@/components/camCtx";
 
 /** Your logged player in this play. onBall: they are at the end of the ball's flight (the receiver), not the passer. */
 export type VizMine = { name: string; face: string | null; onBall: boolean } | null;
@@ -128,7 +128,8 @@ export default function PlayViz({ spec, color, mine, jersey = null, onDone }: { 
   const setCam = useCam();
   const p = plan(spec);
   const co = calloutFor(spec);
-  const cam = cameraFor(spec);
+  const viewW = useViewW();
+  const cam = cameraFor(spec, viewW);
   useEffect(() => {
     if (!p) {
       // No spot from ESPN: nothing is placed. The words ESPN wrote slide in as a ticker instead.
@@ -181,10 +182,18 @@ export default function PlayViz({ spec, color, mine, jersey = null, onDone }: { 
   }, [spec.id]);
   if (!p) {
     if (!spec.caption) return null;
-    const spot = bannerSpot(spec, null, Math.min(44, spec.caption.length) * 0.55);
+    const spot = bannerSpot(spec, null, Math.min(44, spec.caption.length) * 0.55, viewW);
     return <g data-testid="play-ticker" pointerEvents="none"><g ref={cb} style={{ opacity: 0 }}><Banner at={spot} callout={{ text: spec.caption.length > 44 ? spec.caption.slice(0, 43) + "…" : spec.caption, sub: spec.player, tone: spec.big ? "gold" : "white" }} small /></g></g>;
   }
   const sz = p.size;
+  // Portrait window: keep the tag inside what the camera shows.
+  let tagX = p.tagAt[0];
+  if (cam && viewW < 120 && p.tag) {
+    const hw = viewW / cam.s / 2;
+    const mid = Math.max(hw, Math.min(120 - hw, cam.x));
+    const m = p.tag.length * sz * 0.55 + 1;
+    tagX = Math.max(mid - hw + m, Math.min(mid + hw - m, tagX));
+  }
   const start = p.steps[0]?.pts[0] ?? p.end;
   const gold = "#f5c542";
   const clipId = `vz-face-${spec.id}`;
@@ -281,7 +290,7 @@ export default function PlayViz({ spec, color, mine, jersey = null, onDone }: { 
       </g>
       {co ? (
         <g ref={cb} style={{ opacity: 0 }} data-testid="play-callout" data-text={co.text}>
-          <Banner at={bannerSpot(spec, cam, Math.max(co.text.length, (co.sub ?? "").length * 0.55))} callout={co} />
+          <Banner at={bannerSpot(spec, cam, Math.max(co.text.length, (co.sub ?? "").length * 0.55), viewW)} callout={co} />
         </g>
       ) : null}
       {spec.big || mine ? (
@@ -302,7 +311,7 @@ export default function PlayViz({ spec, color, mine, jersey = null, onDone }: { 
           </g>
         ) : null}
         {p.tag && !co ? (
-          <text x={p.tagAt[0]} y={p.tagAt[1] - sz * 3} fontSize={sz * 1.5} fontWeight="900" textAnchor="middle" fill={spec.big === "turnover" ? "#ff3b5c" : p.burst ? gold : "#fff"} style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,0.8)", strokeWidth: sz * 0.35 }}>
+          <text x={tagX} y={p.tagAt[1] - sz * 3} fontSize={sz * 1.5} fontWeight="900" textAnchor="middle" fill={spec.big === "turnover" ? "#ff3b5c" : p.burst ? gold : "#fff"} style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,0.8)", strokeWidth: sz * 0.35 }}>
             {p.tag}
           </text>
         ) : null}
@@ -365,12 +374,12 @@ const TONE: Record<Callout["tone"], string> = { gold: "#f5c542", red: "#ff3b5c",
 function Banner({ at, callout, small = false }: { at: { x: number; y: number; size: number }; callout: Callout; small?: boolean }) {
   const c = TONE[callout.tone];
   const sz = small ? at.size * 0.55 : at.size;
-  const w = Math.max(sz * 4, callout.text.length * sz * 0.62 + sz * 1.6);
+  const w = Math.max(sz * 4, callout.text.length * sz * 0.78 + sz * 1.8);
   const h = sz * (callout.sub ? 2.5 : 1.7);
   return (
     <g transform={`translate(${at.x} ${at.y})`}>
       <g transform="skewX(-10)" style={{ filter: `drop-shadow(0 0 ${sz * 0.45}px ${c})` }}>
-        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={sz * 0.25} fill="rgba(11,6,24,0.88)" stroke={c} strokeWidth={sz * 0.14} />
+        <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={sz * 0.25} fill="rgba(11,6,24,0.68)" stroke={c} strokeWidth={sz * 0.14} />
         <rect x={-w / 2} y={-h / 2} width={sz * 0.4} height={h} rx={sz * 0.2} fill={c} />
       </g>
       <text y={callout.sub ? -sz * 0.1 : sz * 0.32} fontSize={sz} fontWeight="900" textAnchor="middle" fill={c} letterSpacing={sz * 0.06} style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,0.7)", strokeWidth: sz * 0.12 }}>

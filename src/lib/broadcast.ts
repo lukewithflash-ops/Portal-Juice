@@ -38,12 +38,17 @@ export function calloutFor(s: VizSpec): Callout | null {
   return null;
 }
 
-/** Where the camera looks while the play runs. Null = leave the wide view. */
-export function cameraFor(s: VizSpec): Cam | null {
+/** Where the camera looks while the play runs. Null = leave the resting view. viewW is how many field units the screen shows across (120 = the whole field; less on a portrait phone). */
+export function cameraFor(s: VizSpec, viewW = 120): Cam | null {
   if (s.sport === "football") {
     if (s.kind === "penalty") return null;
     const span = Math.abs(s.x2 - s.x1);
-    const sc = s.kind === "kickoff" || s.kind === "punt" ? 1.12 : s.kind === "fg" || s.kind === "xp" ? 1.3 : span <= 18 ? 1.9 : span <= 40 ? 1.5 : 1.22;
+    const kick = s.kind === "kickoff" || s.kind === "punt";
+    if (viewW < 120) {
+      // Portrait: frame the whole run of the ball, as tight as the screen allows.
+      return { x: (s.x1 + s.x2) / 2, y: 27, s: Math.max(0.55, Math.min(1.5, viewW / (span + (kick ? 14 : 10)))) };
+    }
+    const sc = kick ? 1.12 : s.kind === "fg" || s.kind === "xp" ? 1.3 : span <= 18 ? 1.9 : span <= 40 ? 1.5 : 1.22;
     return { x: (s.x1 + s.x2) / 2, y: 27, s: sc };
   }
   if (s.sport === "court" && s.kind === "shot" && s.x !== null && s.y !== null) return { x: (s.x + 25) / 2, y: (s.y + 5) / 2, s: 1.45 };
@@ -51,12 +56,14 @@ export function cameraFor(s: VizSpec): Cam | null {
 }
 
 /** Where the big banner sits, in the surface's own units, with its text size. It stays inside what the camera shows. */
-export function bannerSpot(s: VizSpec, cam: Cam | null, chars = 8): { x: number; y: number; size: number } {
+export function bannerSpot(s: VizSpec, cam: Cam | null, chars = 8, viewW = 120): { x: number; y: number; size: number } {
   if (s.sport === "football") {
     const sc = cam?.s ?? 1;
-    const size = 5.2;
-    const w = Math.max(size * 4, chars * size * 0.62 + size * 1.6) + 4;
-    const hw = 60 / sc;
+    const vis = viewW / sc;
+    const fit = (vis * 0.86) / (chars * 0.78 + 1.8);
+    const size = Math.max(2.2, Math.min(5.2, fit));
+    const w = Math.max(size * 4, chars * size * 0.78 + size * 1.8) + 2;
+    const hw = vis / 2;
     const mid = Math.max(hw, Math.min(120 - hw, cam?.x ?? (s.x1 + s.x2) / 2));
     const lo = mid - hw + w / 2 + 1;
     const hi = mid + hw - w / 2 - 1;
@@ -86,13 +93,14 @@ export function jerseyFor(snap: Pick<LiveSnap, "boxes" | "homeAbbr" | "awayAbbr"
   return hits.length === 1 ? (hits[0].jersey as string) : null;
 }
 
-/** The stage's camera transform: zoom on (x, y) inside a w x h view, never showing past the edges. */
-export function camTransform(cam: Cam | null, vb: { x: number; y: number; w: number; h: number }): string {
+/** The stage's camera transform: zoom on (x, y) inside a view, never showing past the edges of the content (the whole field). */
+export function camTransform(cam: Cam | null, vb: { x: number; y: number; w: number; h: number }, content: { x: number; y: number; w: number; h: number } = vb): string {
   if (!cam) return "translate(0px, 0px) scale(1) translate(0px, 0px)";
+  const clampTo = (v: number, lo: number, hi: number, mid: number) => (lo > hi ? mid : Math.max(lo, Math.min(hi, v)));
   const hw = vb.w / (2 * cam.s);
   const hh = vb.h / (2 * cam.s);
-  const cx = Math.max(vb.x + hw, Math.min(vb.x + vb.w - hw, cam.x));
-  const cy = Math.max(vb.y + hh, Math.min(vb.y + vb.h - hh, cam.y));
+  const cx = clampTo(cam.x, content.x + hw, content.x + content.w - hw, content.x + content.w / 2);
+  const cy = clampTo(cam.y, content.y + hh, content.y + content.h - hh, content.y + content.h / 2);
   const mx = vb.x + vb.w / 2;
   const my = vb.y + vb.h / 2;
   return `translate(${mx}px, ${my}px) scale(${cam.s}) translate(${-cx}px, ${-cy}px)`;

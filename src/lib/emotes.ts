@@ -1,4 +1,5 @@
 import { periodFromText } from "@/lib/gameFeel";
+import { toGoalFromSpot } from "@/lib/fieldGeom";
 /** Quick emotes for live plays. Pure picking + an optional tiny synth (off unless you turn sound on). */
 import type { LivePlay, LiveSnap } from "@/lib/live";
 import { playKind } from "@/lib/tracker";
@@ -74,6 +75,21 @@ export function pickEmote(league: string, added: LivePlay[], prev: LiveSnap | nu
 }
 
 /** A final game as it stood after `n` plays, for the replay. Only real plays and their posted scores. */
+/**
+ * The ball spot for a replayed play. A timeout or period break carries ESPN's down and distance but a bogus 0 for
+ * yards-to-end-zone, which put the whole formation on the goal line. Those read the spot from ESPN's own "4th & 1 at TB 44" text.
+ */
+export function situationAt(snap: Pick<LiveSnap, "homeId" | "homeAbbr" | "awayAbbr">, lp: LivePlay): LiveSnap["situation"] {
+  if (!lp.down || !lp.teamId) return null;
+  let y = lp.yardsToEndzone;
+  if (y === null || y <= 0 || y >= 100 || /timeout|end (of )?(period|quarter|half|game)|two-minute/i.test(lp.typeText)) {
+    const at = (lp.downText ?? "").match(/ at (.+)$/)?.[1];
+    y = at ? toGoalFromSpot(at, [lp.teamId === snap.homeId ? snap.homeAbbr : snap.awayAbbr]) : null;
+  }
+  if (y === null || y <= 0 || y >= 100) return null;
+  return { down: lp.down, distance: lp.distance, yardsToEndzone: y, text: lp.downText ?? null, short: null, spot: lp.spot, teamId: lp.teamId, redZone: y <= 20, source: "play" };
+}
+
 export function replaySnap(snap: LiveSnap, n: number, league = "nba"): LiveSnap {
   const plays = snap.plays.slice(0, Math.max(0, n));
   const last = [...plays].reverse().find((p) => p.awayScore !== null && p.homeScore !== null);
@@ -102,10 +118,7 @@ export function replaySnap(snap: LiveSnap, n: number, league = "nba"): LiveSnap 
     clock: lp?.clock ?? null,
     period: lp ? periodFromText(lp.period, league) ?? snap.period : snap.period,
     detail: lp ? `Replay · ${/^\d+$/.test(lp.period) ? "Period " + lp.period : lp.period} ${lp.clock ?? ""}`.trim() : "Replay",
-    situation:
-      lp && lp.down && lp.yardsToEndzone !== null
-        ? { down: lp.down, distance: lp.distance, yardsToEndzone: lp.yardsToEndzone, text: lp.downText ?? null, short: null, spot: lp.spot, teamId: lp.teamId, redZone: lp.yardsToEndzone <= 20, source: "play" }
-        : null,
+    situation: lp ? situationAt(snap, lp) : null,
     bug: null,
   };
 }

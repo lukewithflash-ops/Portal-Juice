@@ -491,10 +491,17 @@ export function trackProps(props: TrackProp[], snap: LiveSnap | null, league: st
 
 export function isBigPlay(play: LivePlay): boolean {
   const text = `${play.typeText} ${play.text}`.toLowerCase();
-  if (play.points >= 3) return true;
   if (/touchdown/.test(text)) return true;
+  // A field goal is a big play only from long range (50+ yards, made). Basketball threes still count below.
+  const fg = text.match(/(\d+)\s*-?\s*yard field goal/);
+  if (fg) return /\bgood\b/.test(text) && Number(fg[1]) >= 50;
+  if (play.points >= 3) return true;
   if (/\b(interception|fumble|dunk|blocked)\b/.test(text)) return true;
   if (/turnover/.test(text) && !/rebound/.test(text)) return true;
+  // A sack on third or fourth down kills the drive.
+  if (/\bsacked\b/.test(text) && (play.down ?? 0) >= 3) return true;
+  // Kickoffs, punts and penalties carry big yardage all the time: never a "big play" by distance.
+  if (/kicks|kickoff|punts|punt\b|touchback|penalty/.test(text)) return false;
   const yards = text.match(/(\d+)\s*-?\s*yard/);
   if (yards && Number(yards[1]) >= 20) return true;
   return false;

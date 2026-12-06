@@ -257,7 +257,7 @@ export function DiamondCrew({ snap, awayColor, homeColor, freshIds }: { snap: Li
 }
 
 /* ---------- Football: 11 v 11 at ESPN's posted line of scrimmage (fixed formation) ---------- */
-export function FieldCrew({ snap, ball, dir, offense, defense, freshIds }: { snap: LiveSnap; ball: number | null; dir: 1 | -1; offense: string; defense: string; freshIds: string[] }) {
+export function FieldCrew({ snap, ball, dir, offense, defense, freshIds, bare = false }: { snap: LiveSnap; ball: number | null; dir: 1 | -1; offense: string; defense: string; freshIds: string[]; bare?: boolean }) {
   if (ball === null) return null;
   // Offense: 5 OL on the line, QB, RB, 2 WR wide, TE, slot. Defense: 4 DL, 3 LB, 2 CB, 2 S. Offsets in yards behind (-) / past (+) the line.
   const off: [number, number][] = [[-1.5, 21], [-1.5, 24], [-1.5, 27], [-1.5, 30], [-1.5, 33], [-5, 27], [-9, 27], [-1.5, 6], [-1.5, 48], [-1.5, 37], [-3, 15]];
@@ -274,7 +274,7 @@ export function FieldCrew({ snap, ball, dir, offense, defense, freshIds }: { sna
     <g className="pc-crew" data-testid="field-crew">
       {def.map(([dx, y], i) => <Chibi key={"d" + i} x={at(dx)} y={y + 3} s={1.15} color={defense} delay={i * 130} flip={dir > 0} />)}
       {off.map(([dx, y], i) => <Chibi key={"o" + i} x={at(dx)} y={y + 3} s={1.15} color={offense} mood={i === 5 && fresh ? "throw" : "idle"} delay={i * 120 + 60} flip={dir < 0} />)}
-      {lead ? <Tag x={at(off[lead.i][0])} y={off[lead.i][1] - 2} fs={3.2} name={lead.name} hot={freshIds.includes(lp!.id)} color={offense} icon={lead.i === 5 ? "🏈" : undefined} /> : null}
+      {lead && !bare ? <Tag x={at(off[lead.i][0])} y={off[lead.i][1] - 2} fs={3.2} name={lead.name} hot={freshIds.includes(lp!.id)} color={offense} icon={lead.i === 5 ? "🏈" : undefined} /> : null}
       {em && fresh ? <Burst key={fresh.id} x={60} y={20} s={2.2} text={em} color={/picked|fumble|sack/i.test(em) ? "#ff3b5c" : offense} /> : null}
     </g>
   );

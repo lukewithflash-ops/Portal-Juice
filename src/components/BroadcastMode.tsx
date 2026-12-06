@@ -14,6 +14,12 @@ import { BetsDock } from "@/components/YourPlayers";
 import { openGameChat, useGameChatUnread } from "@/components/GameChatDock";
 
 const noSub = () => () => {};
+const subPortrait = (cb: () => void) => {
+  const m = window.matchMedia("(max-aspect-ratio: 1/1)");
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+const isPortrait = () => window.matchMedia("(max-aspect-ratio: 1/1)").matches;
 type SheetKey = "plays" | "stats" | "slip";
 
 export default function BroadcastMode({
@@ -31,7 +37,7 @@ export default function BroadcastMode({
   awayColor: string;
   homeColor: string;
   onExit: () => void;
-  renderSurface: (snap: LiveSnap, play: LivePlay) => React.ReactNode;
+  renderSurface: (snap: LiveSnap, play: LivePlay, portrait: boolean) => React.ReactNode;
 }) {
   const football = league === "nfl" || league === "ncaaf";
   const N = live.plays.length;
@@ -41,11 +47,18 @@ export default function BroadcastMode({
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const mounted = useSyncExternalStore(noSub, () => true, () => false);
   const unread = useGameChatUnread();
+  const portrait = useSyncExternalStore(subPortrait, isPortrait, () => true);
   const cur = Math.min(Math.max(1, idx), Math.max(1, N));
   const shown = useDeferredValue(cur);
   const play = live.plays[shown - 1] ?? null;
   const snap = useMemo(() => (N ? replaySnap(live, shown, league) : live), [live, shown, league, N]);
   const atLive = cur >= N;
+  const byId = useMemo(() => new Map(live.plays.map((p, n) => [p.id, n + 1])), [live.plays]);
+  const drive = football && play?.driveId ? live.drives.find((d) => d.id === play.driveId) ?? null : null;
+  const drivePos = drive && play ? Math.max(1, drive.playIds.indexOf(play.id) + 1) : 0;
+  const sit = snap.situation;
+  const ddParts = (sit?.text ?? play?.downText ?? "").split(" at ");
+  const dd = football && ddParts[0] ? { head: ddParts[0], spot: ddParts[1] ? "at " + ddParts[1] : "" } : null;
   const starts = useMemo(() => markStarts(live.plays, football), [live.plays, football]);
 
   useEffect(() => {
@@ -107,25 +120,50 @@ export default function BroadcastMode({
         <button type="button" onClick={() => setFast((v) => !v)} className="bc-chip press rounded-full px-2.5 py-1 text-[12px] font-black" aria-pressed={fast} aria-label="Playback speed">{fast ? "2×" : "1×"}</button>
       </div>
 
-      <div className="bc-score mx-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl px-3 py-1.5">
+      <div className="bc-score mx-3 mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl px-3 py-1.5">
         <Side abbr={live.awayAbbr} score={snap.awayScore} color={awayColor} ball={poss === live.awayId} align="left" />
-        <span className="text-[11px] font-black uppercase tracking-widest text-zinc-400">{snap.situation?.text ?? (play?.downText || "")}</span>
+        <span className="text-[11px] font-black uppercase tracking-widest text-zinc-500">{football ? "" : clockText}</span>
         <Side abbr={live.homeAbbr} score={snap.homeScore} color={homeColor} ball={poss === live.homeId} align="right" />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col justify-center gap-2">
-        <div className="bc-surface relative px-2" data-testid="bc-surface">
-          {play ? renderSurface(snap, play) : <p className="pt-10 text-center text-sm text-zinc-400">Waiting on the first play from ESPN.</p>}
+      <div className="bc-stage flex min-h-0 flex-1 flex-col justify-center">
+        <div className="bc-surface relative px-1" data-testid="bc-surface">
+          {play ? renderSurface(snap, play, portrait) : <p className="pt-10 text-center text-sm text-zinc-400">Waiting on the first play from ESPN.</p>}
         </div>
-        {play ? (
-          <div className="bc-playtext mx-3 rounded-2xl px-3 py-2" data-testid="bc-playtext">
-            <p className="line-clamp-3 text-[14px] font-bold leading-snug">{play.text}</p>
-            <p className="mt-0.5 text-[10px] text-zinc-500">Play {cur} of {N} · illustration from ESPN&apos;s play-by-play, not player tracking</p>
-          </div>
-        ) : null}
       </div>
+      {play ? (
+        <div className="bc-info mx-3 mt-2">
+          <div className="bc-playtext rounded-2xl px-3 py-2" data-testid="bc-playtext">
+            {dd ? (
+              <div className="flex items-baseline justify-between gap-2" data-testid="bc-dd">
+                <span className="font-display text-xl font-black uppercase leading-none tone-gold">{dd.head}</span>
+                <span className="text-[12px] font-bold text-zinc-300">{dd.spot}</span>
+              </div>
+            ) : null}
+            <p className="mt-1 line-clamp-3 text-[14px] font-bold leading-snug">{play.text}</p>
+            {drive ? (
+              <div className="mt-1.5" data-testid="bc-drive">
+                <p className="truncate text-[11px] font-bold text-zinc-300">
+                  <span style={{ color: drive.teamId === live.homeId ? homeColor : awayColor }}>{drive.abbr}</span> drive · play {drivePos} of {drive.playIds.length}
+                  {drivePos === drive.playIds.length && drive.result ? <span className="ml-1 text-[color:var(--gold)]">· {drive.resultLong || drive.result} · {drive.description}</span> : null}
+                </p>
+                <div className="mt-1 flex gap-1" aria-label="Plays in this drive">
+                  {drive.playIds.map((pid, k) => {
+                    const at = byId.get(pid) ?? 0;
+                    const pl = live.plays[at - 1];
+                    return (
+                      <button key={pid} type="button" onClick={() => { setPlaying(false); setIdx(at); }} aria-label={`Play ${k + 1} of the drive`} className={"bc-pip press h-2.5 min-w-0 flex-1 rounded-full " + (at === cur ? "bc-pip-on" : at < cur ? "bc-pip-done" : "")} style={pl?.scoring ? { background: "var(--gold)" } : pl?.turnover ? { background: "#ff3b5c" } : undefined} />
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+            <p className="mt-1 text-[10px] text-zinc-500">Play {cur} of {N} · illustration from ESPN&apos;s play-by-play, not player tracking</p>
+          </div>
+        </div>
+      ) : null}
 
-      <div className="mx-3 mt-2">
+      <div className="bc-scrubwrap mx-3 mt-2">
         <div className="relative h-7">
           <div className="pointer-events-none absolute inset-x-[10px] top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/10" />
           <div className="pointer-events-none absolute inset-x-[10px] top-0 h-full" aria-hidden>

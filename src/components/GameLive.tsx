@@ -115,7 +115,9 @@ export default function GameLive({
   const noop = useCallback(() => {}, []);
   const { publishSnap } = useLiveHub();
   const publishRef = useRef(publishSnap);
-  publishRef.current = publishSnap;
+  useEffect(() => {
+    publishRef.current = publishSnap;
+  });
   const chatUnread = useGameChatUnread();
   // Play visualizer: every new play in order (a few at most, so it keeps up), or one you tapped to replay.
   const [vizQ, setVizQ] = useState<LivePlay[]>([]);
@@ -168,7 +170,7 @@ export default function GameLive({
       playSignature();
       setCinema(big);
       if (cinemaTimer.current) clearTimeout(cinemaTimer.current);
-      cinemaTimer.current = setTimeout(() => setCinema(null), 4300);
+      cinemaTimer.current = setTimeout(() => setCinema(null), 2600);
     }
     const em = pickEmote(league, added, prev, data);
     if (em) {
@@ -347,8 +349,8 @@ export default function GameLive({
         awayColor={awayColor}
         homeColor={homeColor}
         onExit={exitFull}
-        renderSurface={(s, play) => (
-          <Surface league={league} snap={s} awayColor={awayColor} homeColor={homeColor} freshIds={[]}>
+        renderSurface={(s, play, portrait) => (
+          <Surface league={league} snap={s} awayColor={awayColor} homeColor={homeColor} freshIds={[]} portrait={portrait}>
             <VizLayer key={play.id} league={league} snap={s} play={play} awayColor={awayColor} homeColor={homeColor} onDone={noop} />
           </Surface>
         )}
@@ -668,6 +670,7 @@ function Surface({
   awayColor,
   homeColor,
   freshIds,
+  portrait = false,
   children,
 }: {
   league: string;
@@ -675,9 +678,10 @@ function Surface({
   awayColor: string;
   homeColor: string;
   freshIds: string[];
+  portrait?: boolean;
   children?: React.ReactNode;
 }) {
-  if (league === "nfl" || league === "ncaaf") return <Field snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds}>{children}</Field>;
+  if (league === "nfl" || league === "ncaaf") return <Field snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} portrait={portrait}>{children}</Field>;
   if (league === "nba" || league === "wnba" || league === "ncaam" || league === "ncaaw")
     return <Court snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds}>{children}</Court>;
   if (league === "nhl") return <Rink snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds}>{children}</Rink>;
@@ -725,7 +729,7 @@ function VizCaption({ league, snap, play, awayColor, homeColor }: { league: stri
   );
 }
 
-function Field({ snap, awayColor, homeColor, freshIds, children }: { snap: LiveSnap; awayColor: string; homeColor: string; freshIds: string[]; children?: React.ReactNode }) {
+function Field({ snap, awayColor, homeColor, freshIds, portrait = false, children }: { snap: LiveSnap; awayColor: string; homeColor: string; freshIds: string[]; portrait?: boolean; children?: React.ReactNode }) {
   const sit = snap.situation;
   // With ESPN drives, trust only the posted situation; between snaps (after a score or kick) show no ball.
   const drive = snap.drives.length ? null : currentDrive(snap.plays);
@@ -766,7 +770,7 @@ function Field({ snap, awayColor, homeColor, freshIds, children }: { snap: LiveS
   const newest = trail.length ? trail[trail.length - 1] : null;
   const newestPlay = newest ? snap.plays.find((p) => p.id === newest.id) ?? null : null;
   return (
-    <svg viewBox="0 0 120 54" preserveAspectRatio="xMidYMid meet" aria-label="Field">
+    <svg viewBox={portrait ? "0 0 54 54" : "0 0 120 54"} preserveAspectRatio="xMidYMid meet" aria-label="Field" data-portrait={portrait ? "1" : undefined}>
       <defs>
         <linearGradient id="turf" x1="0" x2="1">
           <stop offset="0" stopColor="#0b3a1d" />
@@ -774,7 +778,7 @@ function Field({ snap, awayColor, homeColor, freshIds, children }: { snap: LiveS
           <stop offset="1" stopColor="#0b3a1d" />
         </linearGradient>
       </defs>
-      <CamStage vb={{ x: 0, y: 0, w: 120, h: 54 }}>
+      <CamStage vb={{ x: 0, y: 0, w: portrait ? 54 : 120, h: 54 }} content={{ x: 0, y: 0, w: 120, h: 54 }} base={portrait ? { x: ball ?? newest?.x2 ?? 60, y: 27, s: 1 } : null}>
       <rect x="0" y="0" width="120" height="54" rx="2" fill="url(#turf)" />
       <rect x="0" y="0" width="10" height="54" fill={awayColor} opacity="0.55" />
       <rect x="110" y="0" width="10" height="54" fill={homeColor} opacity="0.55" />
@@ -803,7 +807,7 @@ function Field({ snap, awayColor, homeColor, freshIds, children }: { snap: LiveS
           {n}
         </text>
       ))}
-      {label ? (
+      {label && !portrait ? (
         <text x="60" y="7" fontSize="4.2" textAnchor="middle" fill="#fff" fontWeight="900" style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,0.6)", strokeWidth: 0.8 }}>
           {label}
         </text>
@@ -818,9 +822,9 @@ function Field({ snap, awayColor, homeColor, freshIds, children }: { snap: LiveS
           <ellipse className="ball-mark" cx={ball} cy="27" rx="2.2" ry="1.4" fill="#a0522d" stroke="#fff" strokeWidth="0.3" style={{ filter: "drop-shadow(0 0 3px #f5c542)" }} />
         </>
       ) : (
-        trail.length ? null : <text x="60" y="30" fontSize="4" textAnchor="middle" fill="rgba(255,255,255,0.6)">{label ? "Waiting on the next snap" : "No yard line posted yet"}</text>
+        trail.length || portrait ? null : <text x="60" y="30" fontSize="4" textAnchor="middle" fill="rgba(255,255,255,0.6)">{label ? "Waiting on the next snap" : "No yard line posted yet"}</text>
       )}
-      <FieldCrew snap={snap} ball={ball ?? newest?.x2 ?? null} dir={(geom?.dir ?? (trailSide === "home" ? -1 : 1)) as 1 | -1} offense={ball !== null ? offense : trailColor} defense={ball !== null ? defense : trailDrive?.teamId === snap.homeId ? awayColor : homeColor} freshIds={freshIds} />
+      <FieldCrew snap={snap} ball={ball ?? newest?.x2 ?? null} dir={(geom?.dir ?? (trailSide === "home" ? -1 : 1)) as 1 | -1} offense={ball !== null ? offense : trailColor} defense={ball !== null ? defense : trailDrive?.teamId === snap.homeId ? awayColor : homeColor} freshIds={freshIds} bare={portrait} />
       {children}
       </CamStage>
     </svg>
@@ -985,7 +989,7 @@ function Cinema({ play, color }: { play: LivePlay; color: string }) {
   const name = playerFromText(play.text);
   const kind = playKind(play);
   const tag =
-    kind === "td" ? "Touchdown" : kind === "three" ? "From deep" : kind === "dunk" ? "Slam" : kind === "goal" ? "Goal" : kind === "pick" ? "Picked off" : kind === "turnover" ? "Turnover" : kind === "block" ? "Rejected" : play.scoring ? "Bucket" : "Big play";
+    kind === "td" ? "Touchdown" : kind === "three" ? "From deep" : kind === "dunk" ? "Slam" : kind === "goal" ? "Goal" : kind === "pick" ? "Picked off" : kind === "turnover" ? "Turnover" : kind === "block" ? "Rejected" : /field goal/i.test(play.text) ? "Long field goal" : /sacked/i.test(play.text) ? "Sack" : play.scoring ? "Bucket" : "Big play";
   return (
     <div className="cinema" style={{ ["--team" as string]: color } as React.CSSProperties} role="status" aria-live="polite">
       <div className="cinema-wipe" />

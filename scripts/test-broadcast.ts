@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { groupPlays, markStarts, emoteFor, bannerSpot, calloutFor, camTransform, cameraFor, jerseyFor } from "../src/lib/broadcast";
+import { situationAt } from "../src/lib/emotes";
+import { isBigPlay } from "../src/lib/tracker";
 import type { VizSpec } from "../src/lib/playViz";
 
 const base = { id: "1", teamId: "1", side: "home", player: "C.Williams", caption: "x", big: null } as const;
@@ -60,4 +62,39 @@ assert.equal(gs.length, 3);
 assert.equal(gs[0].title, "TB · Field Goal");
 assert.deepEqual(gs[0].items.map((x) => x.i), [1, 2]);
 assert.equal(gs[2].items[0].i, 5);
+// Formation placement: a timeout carries a bogus 0 yards-to-end-zone, so the spot comes from ESPN's own down text.
+const sn = { homeId: "27", homeAbbr: "TB", awayAbbr: "LAC" };
+const tp = (o: Record<string, unknown>) => ({ down: 4, distance: 1, yardsToEndzone: 0, teamId: "27", typeText: "Timeout", downText: "4th & 1 at TB 44", spot: null, ...o }) as never;
+assert.equal(situationAt(sn, tp({}))?.yardsToEndzone, 56, "TB own 44 = 56 from the goal TB attacks");
+assert.equal(situationAt(sn, tp({ yardsToEndzone: 57, typeText: "Pass", downText: "3rd & 2 at TB 43" }))?.yardsToEndzone, 57, "a real snap keeps ESPN's number");
+assert.equal(situationAt(sn, tp({ downText: null })), null, "no spot, no formation");
+assert.equal(situationAt(sn, tp({ down: null })), null);
+
+// Big plays: kicks and routine field goals are not; 20+ scrimmage yards, long FGs, TDs, turnovers and 3rd-down sacks are.
+const bp = (text: string, o: Record<string, unknown> = {}) => isBigPlay({ text, typeText: "", points: 0, down: 1, ...o } as never);
+assert.equal(bp("C.McLaughlin kicks 65 yards from TB 35 to end zone, Touchback to the LAC 35."), false);
+assert.equal(bp("C.McLaughlin 48 yard field goal is GOOD", { points: 3 }), false);
+assert.equal(bp("C.McLaughlin 54 yard field goal is GOOD", { points: 3 }), true);
+assert.equal(bp("B.Mayfield pass deep right to C.Godwin for 31 yards"), true);
+assert.equal(bp("B.Irving right tackle for 4 yards"), false);
+assert.equal(bp("J.Herbert sacked at LAC 20 for -8 yards", { down: 3 }), true);
+assert.equal(bp("J.Herbert sacked at LAC 20 for -8 yards", { down: 1 }), false);
+assert.equal(bp("PENALTY on TB, Holding, 10 yards"), false);
+assert.equal(bp("J.Smith 3-pointer made", { points: 3 }), true, "basketball threes still count");
+assert.equal(bp("pass intercepted by X", { typeText: "Pass Interception Return" }), true);
+
+// Portrait window: 54 of the 120 yards across, following the ball.
+const f = fb({ x1: 60, x2: 66 });
+assert.equal(cameraFor(f, 54)?.s, 1.5, "short play: tight, capped so the sidelines stay in");
+assert.ok((cameraFor(fb({ x1: 20, x2: 85 }), 54)?.s ?? 9) < 0.8, "long play: pull back to hold the whole run");
+assert.equal(cameraFor(f)?.s, 1.9, "landscape unchanged");
+const win = { x: 0, y: 0, w: 54, h: 54 }, whole = { x: 0, y: 0, w: 120, h: 54 };
+assert.ok(camTransform({ x: 60, y: 27, s: 1 }, win, whole).endsWith("translate(-60px, -27px)"));
+assert.ok(camTransform({ x: 2, y: 27, s: 1 }, win, whole).endsWith("translate(-27px, -27px)"), "clamped at the left goal line");
+assert.ok(camTransform({ x: 118, y: 27, s: 1 }, win, whole).endsWith("translate(-93px, -27px)"), "clamped at the right goal line");
+{
+  const k = fb({ x1: 60, x2: 66 });
+  const bs = bannerSpot(k, cameraFor(k, 54), 10, 54);
+  assert.ok(bs.size < 5.2 && bs.size >= 2.2, "banner text shrinks to fit the narrow window: " + bs.size);
+}
 console.log("broadcast ok");
