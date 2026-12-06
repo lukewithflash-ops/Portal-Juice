@@ -14,6 +14,9 @@ import { playCrowd, playSignature } from "@/lib/emotes";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PlayViz, { type VizMine } from "@/components/PlayViz";
+import { CamStage } from "@/components/camCtx";
+import { jerseyFor } from "@/lib/broadcast";
+import { playerByName } from "@/lib/tracker";
 import LiveClock from "@/components/LiveClock";
 import { VizCtx, useViz } from "@/components/vizContext";
 import { vizFor } from "@/lib/playViz";
@@ -679,7 +682,9 @@ function VizLayer({ league, snap, play, awayColor, homeColor, onDone }: { league
       }
     : null;
   const color = spec.side === "home" ? homeColor : spec.side === "away" ? awayColor : "#a855f7";
-  return <PlayViz spec={spec} color={color} mine={mine} onDone={onDone} />;
+  // Jersey from ESPN's box score: your logged player first, else the player ESPN named (only when exactly one matches).
+  const jersey = leg && !mine?.onBall ? playerByName(snap.boxes, leg.name)?.jersey ?? null : jerseyFor(snap, spec.player, spec.side);
+  return <PlayViz spec={spec} color={color} mine={mine} jersey={jersey} onDone={onDone} />;
 }
 
 function VizCaption({ league, snap, play, awayColor, homeColor }: { league: string; snap: LiveSnap; play: LivePlay; awayColor: string; homeColor: string }) {
@@ -745,6 +750,7 @@ function Field({ snap, awayColor, homeColor, freshIds, children }: { snap: LiveS
           <stop offset="1" stopColor="#0b3a1d" />
         </linearGradient>
       </defs>
+      <CamStage vb={{ x: 0, y: 0, w: 120, h: 54 }}>
       <rect x="0" y="0" width="120" height="54" rx="2" fill="url(#turf)" />
       <rect x="0" y="0" width="10" height="54" fill={awayColor} opacity="0.55" />
       <rect x="110" y="0" width="10" height="54" fill={homeColor} opacity="0.55" />
@@ -792,6 +798,7 @@ function Field({ snap, awayColor, homeColor, freshIds, children }: { snap: LiveS
       )}
       <FieldCrew snap={snap} ball={ball ?? newest?.x2 ?? null} dir={(geom?.dir ?? (trailSide === "home" ? -1 : 1)) as 1 | -1} offense={ball !== null ? offense : trailColor} defense={ball !== null ? defense : trailDrive?.teamId === snap.homeId ? awayColor : homeColor} freshIds={freshIds} />
       {children}
+      </CamStage>
     </svg>
   );
 }
@@ -889,6 +896,7 @@ function Court({
           <stop offset="1" stopColor="#1b130c" />
         </linearGradient>
       </defs>
+      <CamStage vb={{ x: -1, y: -1, w: 52, h: 34 }}>
       <rect x="0" y="0" width="50" height="32" fill="url(#wood)" rx="0.6" />
       <rect x="17" y="0" width="16" height="19" fill="color-mix(in srgb, var(--home) 30%, transparent)" stroke={line} strokeWidth="0.2" />
       <circle cx="25" cy="19" r="6" fill="none" stroke={line} strokeWidth="0.2" />
@@ -898,6 +906,7 @@ function Court({
       <path d="M19 32 A6 6 0 0 1 31 32" fill="none" stroke={line} strokeWidth="0.2" />
       <CourtCrew snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} />
       {children}
+      </CamStage>
     </svg>
   );
 }

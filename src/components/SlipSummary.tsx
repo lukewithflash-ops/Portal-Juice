@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { LEAN_NOTE, type LegInput, type LegReport, type ParlayReport } from "@/lib/breakdown";
+import { LEAN_NOTE, injuryNote, type LegInput, type LegReport, type ParlayReport } from "@/lib/breakdown";
 
 type Res = { reports: LegReport[]; parlay: ParlayReport | null };
 
@@ -48,13 +48,14 @@ export default function SlipSummary({ legs, href, auto }: { legs: LegInput[]; hr
             const tone = p?.strongest === i ? "tone-gold" : p?.weakest === i ? "text-[color:var(--minus)]" : r.lean === "good" || r.lean === "strong" ? "text-[color:var(--plus)]" : r.lean === "bad" ? "text-[color:var(--minus)]" : "text-zinc-400";
             return (
               <li key={i} className="flex items-baseline justify-between gap-2 text-[11px]">
-                <span className="min-w-0 text-zinc-200">{r.title}</span>
+                <span className="min-w-0 text-zinc-200">{r.title}{r.injury ? <span className="ml-1 font-black text-[color:var(--minus)]" data-testid="injury-chip" title={injuryNote(r.league)}>⚠ {r.injury.status}</span> : null}</span>
                 <span className={"shrink-0 font-bold " + tone}>
                   {p?.strongest === i ? "Strongest" : p?.weakest === i ? "Weakest" : LEAN_WORD[r.lean]}
                 </span>
               </li>
             );
           })}
+          {res.reports.some((r) => r.injury) ? <li className="text-[10px] text-zinc-500">⚠ {injuryNote(res.reports.find((r) => r.injury)?.league)}</li> : null}
           {p?.sameGame ? <li className="text-[10px] text-zinc-500">Same-game legs are linked, so the real combined chance can differ.</li> : null}
           <li className="text-[10px] text-zinc-500">{LEAN_NOTE}</li>
         </ul>

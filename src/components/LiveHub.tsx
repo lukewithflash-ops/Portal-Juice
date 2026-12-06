@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePrefs } from "@/components/Prefs";
 import { POLL_ERROR_MS, usePoll } from "@/components/usePoll";
 import { gameEvents, keepAlert, lateGame, legEvents, type GameAlert } from "@/lib/alerts";
+import { emoteFor } from "@/lib/broadcast";
 import { getAlertPrefs, getServerAlertPrefs, subscribeAlertPrefs } from "@/lib/alertPrefsStore";
 import { getFollows, getServerFollows, subscribeFollows } from "@/lib/follows";
 import { isBehind, type LiveSnap } from "@/lib/live";
@@ -414,30 +415,47 @@ export function LiveHubProvider({ children }: { children: React.ReactNode }) {
 
 const ICON: Record<GameAlert["kind"], string> = { tile: "📺", score: "🔢", lead: "🔁", big: "💥", close: "🔥", cleared: "🟡", final: "🏁", player: "⭐", sub: "🪑", almost: "⏳", redzone: "🚨", sweat: "💓", vipdrop: "💎", linemove: "📈", picklive: "🟢", graded: "✅" };
 
-/** "Your player" moment: gold ring around the face, the gain, and how close to the line. */
+/** "Your player" moment: the face in a pulsing portal ring, the stat they just logged, and the bar toward the line. */
 function PlayerToast({ t }: { t: Toast }) {
   const p = t.player!;
+  const m = t.meter;
   const face = headshotFor(p.league, p.athleteId);
+  const em = emoteFor(m?.market);
+  const pct = m && m.line > 0 && m.value !== null ? Math.max(4, Math.min(100, Math.round((m.value / m.line) * 100))) : null;
   return (
     <a
       href={t.url}
-      className="your-player play-in pointer-events-auto flex items-center gap-3 rounded-2xl border px-3 py-2 text-sm text-[color:var(--flat)] shadow-lg"
-      style={{ background: "rgba(14,10,4,0.97)", borderColor: "var(--gold)" }}
+      className="your-player player-moment play-in pointer-events-auto relative flex items-center gap-3 overflow-hidden rounded-2xl border-2 px-3.5 py-3 text-sm text-[color:var(--flat)] shadow-lg"
+      style={{ background: "linear-gradient(135deg, rgba(34,22,4,0.98), rgba(14,6,30,0.98))", borderColor: "var(--gold)" }}
+      data-testid="player-moment"
     >
-      <span className="your-player-ring relative flex-none">
+      {SPARKS.map((s, i) => (
+        <span
+          key={i}
+          className="spark"
+          aria-hidden
+          style={{ background: i % 2 ? "#f5c542" : "#c084fc", top: "50%", left: "2.6rem", ["--dx" as string]: s.dx + "px", ["--dy" as string]: s.dy * 0.6 + "px", ["--rot" as string]: s.rot + "deg", animationDelay: s.delay + "ms" } as React.CSSProperties}
+        />
+      ))}
+      <span className="your-player-ring pm-face relative flex-none">
         {face ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={face} alt={p.name} width={44} height={44} className="h-11 w-11 rounded-full object-cover" referrerPolicy="no-referrer" />
+          <img src={face} alt={p.name} width={64} height={64} className="h-16 w-16 rounded-full object-cover" referrerPolicy="no-referrer" />
         ) : (
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black text-lg">⭐</span>
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black text-2xl">{em.icon}</span>
         )}
+        <span className="pm-emote absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-black text-base" aria-hidden>{em.icon}</span>
       </span>
-      <span className="min-w-0">
-        <span className="block text-[10px] font-black uppercase tracking-[0.2em] tone-gold">Your player</span>
-        <span className="block truncate font-black">
-          {p.name} <span className="tone-gold">+{p.gain}</span>
-        </span>
-        <span className="block truncate text-[12px] text-zinc-300">{t.body}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[10px] font-black uppercase tracking-[0.22em] tone-gold">Your player · {em.word}</span>
+        <span className="font-display block truncate text-lg font-black leading-tight">{p.name}</span>
+        <span className="block truncate text-[13px] font-black tone-gold">+{p.gain}{m?.market ? ` ${m.market}` : ""}</span>
+        {pct !== null ? (
+          <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/15" aria-hidden>
+            <span className="pm-bar block h-full rounded-full" style={{ width: pct + "%" }} />
+          </span>
+        ) : null}
+        <span className="mt-0.5 block truncate text-[12px] text-zinc-300">{t.body}</span>
       </span>
     </a>
   );

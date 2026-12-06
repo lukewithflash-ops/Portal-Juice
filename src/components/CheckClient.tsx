@@ -22,6 +22,7 @@ import {
   type LegInput,
   type LegKind,
   type LegReport,
+  injuryNote,
   type ParlayReport,
 } from "@/lib/breakdown";
 import { americanNumber } from "@/lib/detail";
@@ -606,6 +607,19 @@ function pairOf(r: LegReport) {
   return m ? <NoteTag matchup={matchupKey(r.league, m[1], m[2])} label={`${m[1]} vs ${m[2]}`} /> : null;
 }
 
+/** Injury-risk flag: real ESPN injury-report status, plus how Polymarket US settles a leg if he does not play. */
+export function InjuryRisk({ r }: { r: LegReport }) {
+  const inj = r.injury;
+  if (!inj) return null;
+  const out = inj.level === "out" || inj.level === "doubtful";
+  return (
+    <div className="rounded-xl border px-3 py-2" style={{ borderColor: out ? "var(--minus)" : "var(--gold)", background: out ? "rgba(255,59,92,0.08)" : "rgba(245,197,66,0.07)" }} data-testid="injury-risk" data-level={inj.level}>
+      <p className={`text-[11px] font-black uppercase tracking-[0.16em] ${out ? "text-[color:var(--minus)]" : "tone-gold"}`}>⚠ Injury risk · {inj.status}</p>
+      <p className="mt-0.5 text-[12px] leading-snug text-zinc-300">On the ESPN injury report. {injuryNote(r.league)}</p>
+    </div>
+  );
+}
+
 function LegPanel({ r, flag }: { r: LegReport; flag: "weakest" | "strongest" | null }) {
   const [open, setOpen] = useState(false);
   const edge = flag === "strongest" ? "gold-edge" : "";
@@ -637,6 +651,7 @@ function LegPanel({ r, flag }: { r: LegReport; flag: "weakest" | "strongest" | n
             </div>
           ) : null}
         </div>
+        {r.injury ? <InjuryRisk r={r} /> : null}
         {r.player ? <PastNotes name={r.player.name} id={r.player.id} /> : null}
         {r.rates ? <PlayerStrip r={r} /> : null}
         {r.heat ? <HitRateToggle r={r} /> : null}

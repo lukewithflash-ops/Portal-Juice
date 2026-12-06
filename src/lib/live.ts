@@ -356,6 +356,7 @@ export function parseLive(data: unknown): LiveSnap | null {
         pitchingNow: pitchRow ? pitchRow.r!.active === true : false,
         inLineup: rows.some((x) => /bat/i.test(x.g) && x.r!.active === true),
         ejected: a.ejected === true,
+        jersey: str(athlete.jersey) || null,
         pos: str(asDict(a.position).abbreviation) || str(asDict(athlete.position).abbreviation) || (rows.some((x) => /goalie/i.test(x.g)) ? "G" : null),
       });
     }
