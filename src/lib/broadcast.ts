@@ -2,8 +2,8 @@
  * Broadcast layer for the live play drawing. Pure: every word and number comes from the ESPN play
  * (its type, spots, text and score flag). Nothing is invented; a play ESPN gave no place for gets a text callout only.
  */
-import type { LiveSnap } from "@/lib/live";
-import type { VizSpec } from "@/lib/playViz";
+import type { LivePlay, LiveSnap } from "@/lib/live";
+import { vizFor, type VizSpec } from "@/lib/playViz";
 
 export type CalloutTone = "gold" | "red" | "cyan" | "white";
 export type Callout = { text: string; sub: string | null; tone: CalloutTone };
@@ -115,3 +115,45 @@ export function emoteFor(market: string | null | undefined): { icon: string; wor
   if (/goal|shot|save/.test(m)) return { icon: "🥅", word: "SHOT" };
   return { icon: "⭐", word: "MOMENT" };
 }
+
+/** How long a play stays on screen while playing, so its animation and callout finish. */
+export function dwellFor(play: LivePlay, snap: LiveSnap, league: string): number {
+  const spec = vizFor(play, snap, league);
+  if (!spec) return 900;
+  return calloutFor(spec) ? 3300 : 2300;
+}
+
+/** Plays grouped for the list: football by drive, everything else by period. Indexes are 1-based timeline positions. */
+export function groupPlays(live: Pick<LiveSnap, "plays" | "drives">, football: boolean): { key: string; title: string; sub: string; score: boolean; items: { i: number; play: LivePlay }[] }[] {
+  const out: { key: string; title: string; sub: string; score: boolean; items: { i: number; play: LivePlay }[] }[] = [];
+  live.plays.forEach((play, n) => {
+    const drive = football && play.driveId ? live.drives.find((d) => d.id === play.driveId) : null;
+    const key = football && play.driveId ? "d" + play.driveId : "p" + play.period;
+    let g = out[out.length - 1];
+    if (!g || g.key !== key) {
+      g = {
+        key,
+        title: drive ? `${drive.abbr}${drive.result ? " · " + (drive.resultLong || drive.result) : ""}` : periodWord(play.period),
+        sub: drive ? drive.description : "",
+        score: !!drive?.isScore,
+        items: [],
+      };
+      out.push(g);
+    }
+    g.items.push({ i: n + 1, play });
+  });
+  return out;
+}
+
+export const periodWord = (p: string) => (/^\d+$/.test(p) ? `Period ${p}` : p);
+
+/** Timeline positions where a new drive (football) or period starts: what the skip buttons jump to. */
+export function markStarts(plays: Pick<LivePlay, "driveId" | "period">[], football: boolean): number[] {
+  const out: number[] = [];
+  plays.forEach((p, n) => {
+    const prev = plays[n - 1];
+    if (!prev || (football && p.driveId ? p.driveId !== prev.driveId : p.period !== prev.period)) out.push(n + 1);
+  });
+  return out;
+}
+

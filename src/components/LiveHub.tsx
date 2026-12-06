@@ -383,7 +383,7 @@ export function LiveHubProvider({ children }: { children: React.ReactNode }) {
       {children}
       {party ? <ClearedParty key={party.id} leg={party.leg} /> : null}
       {toasts.length ? (
-        <div className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--tabbar)+1rem)] z-[55] mx-auto max-w-md space-y-2" aria-live="polite">
+        <div className="toast-stack pointer-events-none fixed inset-x-3 bottom-[calc(var(--tabbar)+1rem)] z-[95] mx-auto max-w-md space-y-2" aria-live="polite">
           {toasts.map((t) =>
             t.kind === "player" && t.player ? (
               <PlayerToast key={t.key} t={t} />
@@ -471,7 +471,7 @@ const SPARKS = Array.from({ length: 14 }, (_, i) => {
 function ClearedParty({ leg }: { leg: Leg }) {
   return (
     <div
-      className="pointer-events-none fixed inset-x-3 top-[calc(7rem+env(safe-area-inset-top))] z-[60] mx-auto h-44 max-w-xl overflow-hidden rounded-2xl"
+      className="pointer-events-none fixed inset-x-3 top-[calc(7rem+env(safe-area-inset-top))] z-[96] mx-auto h-44 max-w-xl overflow-hidden rounded-2xl"
       role="status"
       aria-live="polite"
     >

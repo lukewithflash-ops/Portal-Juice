@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { emoteFor, bannerSpot, calloutFor, camTransform, cameraFor, jerseyFor } from "../src/lib/broadcast";
+import { groupPlays, markStarts, emoteFor, bannerSpot, calloutFor, camTransform, cameraFor, jerseyFor } from "../src/lib/broadcast";
 import type { VizSpec } from "../src/lib/playViz";
 
 const base = { id: "1", teamId: "1", side: "home", player: "C.Williams", caption: "x", big: null } as const;
@@ -50,4 +50,14 @@ assert.equal(jerseyFor(snap, "K.Nobody", null), null);
 assert.equal(emoteFor("Receiving Yards").word, "CATCH");
 assert.equal(emoteFor("Rebounds").word, "BOARD");
 assert.equal(emoteFor("Mystery").word, "MOMENT");
+// Timeline: drives group the plays; skip buttons land on drive starts.
+const P = (id: string, driveId: string | null, period = "1") => ({ id, driveId, period, text: id, scoring: false, turnover: false }) as never;
+const plays = [P("a", "d1"), P("b", "d1"), P("c", "d2"), P("d", "d2"), P("e", "d3", "2")];
+assert.deepEqual(markStarts(plays, true), [1, 3, 5]);
+assert.deepEqual(markStarts([P("a", null, "1"), P("b", null, "1"), P("c", null, "2")], false), [1, 3]);
+const gs = groupPlays({ plays, drives: [{ id: "d1", abbr: "TB", result: "FG", resultLong: "Field Goal", description: "5 plays", isScore: true }] } as never, true);
+assert.equal(gs.length, 3);
+assert.equal(gs[0].title, "TB · Field Goal");
+assert.deepEqual(gs[0].items.map((x) => x.i), [1, 2]);
+assert.equal(gs[2].items[0].i, 5);
 console.log("broadcast ok");

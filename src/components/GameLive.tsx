@@ -15,6 +15,7 @@ import { playCrowd, playSignature } from "@/lib/emotes";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import PlayViz, { type VizMine } from "@/components/PlayViz";
 import { CamStage } from "@/components/camCtx";
+import BroadcastMode from "@/components/BroadcastMode";
 import { jerseyFor } from "@/lib/broadcast";
 import { playerByName } from "@/lib/tracker";
 import LiveClock from "@/components/LiveClock";
@@ -109,6 +110,9 @@ export default function GameLive({
   const [shock, setShock] = useState<Shock | null>(null);
   const shockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [tab, setTab] = useState<"play" | "lines" | "chat">("play");
+  const [full, setFull] = useState(false);
+  const exitFull = useCallback(() => setFull(false), []);
+  const noop = useCallback(() => {}, []);
   const { publishSnap } = useLiveHub();
   const publishRef = useRef(publishSnap);
   publishRef.current = publishSnap;
@@ -335,6 +339,21 @@ export default function GameLive({
   return (
     <YourPlayersProvider league={league} gameId={id} snap={view}>
     <VizCtx.Provider value={vizApi}>
+    {full && live && live.plays.length > 0 ? (
+      <BroadcastMode
+        league={league}
+        id={id}
+        live={live}
+        awayColor={awayColor}
+        homeColor={homeColor}
+        onExit={exitFull}
+        renderSurface={(s, play) => (
+          <Surface league={league} snap={s} awayColor={awayColor} homeColor={homeColor} freshIds={[]}>
+            <VizLayer key={play.id} league={league} snap={s} play={play} awayColor={awayColor} homeColor={homeColor} onDone={noop} />
+          </Surface>
+        )}
+      />
+    ) : null}
     <div className="game-stage">
       <div className={tab === "chat" ? "max-lg:hidden" : ""}>
         <div className={tab === "lines" ? "max-lg:hidden" : ""} style={vars}>
@@ -359,10 +378,15 @@ export default function GameLive({
             swing={swing ? <SwingBanner swing={swing} /> : null}
             shock={shock ? <LeadShockwave shock={shock} /> : null}
             alarm={football ? <RedZoneAlarm snap={snap} /> : null}
-            vizPlay={vizNow}
+            vizPlay={full ? null : vizNow}
             onVizDone={vizDone}
             pop={popPlay && !vizNow ? <PlayPop play={popPlay} color={teamColor(snap, popPlay.teamId, awayColor, homeColor)} icon={ICON[playKind(popPlay)]} /> : null}
           />
+          {live && live.plays.length > 0 ? (
+            <button type="button" onClick={() => setFull(true)} className="bc-enter press mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-black" data-testid="bc-enter">
+              ⛶ Full-screen play-by-play <span className="text-[11px] font-semibold text-zinc-400">scrub every play</span>
+            </button>
+          ) : null}
           <MineChip league={league} play={vizNow} />
           {snap ? <RunMeter snap={snap} awayColor={awayColor} homeColor={homeColor} /> : null}
           <GameFeel league={league} snap={snap} awayColor={awayColor} homeColor={homeColor} />
