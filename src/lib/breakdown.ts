@@ -143,7 +143,26 @@ export type PropRates = {
   oppRank: { text: string; rank: number; of: number } | null;
 };
 
+/** A player on the ESPN injury report, for the risk flag on a leg. */
+export type InjuryFlag = { status: string; level: "out" | "doubtful" | "questionable" | "other" };
+
+/** Only the statuses that are a real risk to play. "Probable" and "Active" are not flagged. */
+export function injuryFlag(status: string | null | undefined): InjuryFlag | null {
+  const t = (status ?? "").trim();
+  if (!t || /^(active|probable|available|healthy)$/i.test(t)) return null;
+  const level = /^out\b|injured reserve|^ir$|suspend/i.test(t) ? "out" : /doubtful/i.test(t) ? "doubtful" : /questionable/i.test(t) ? "questionable" : "other";
+  return { status: t, level };
+}
+
+/** The settlement note for a flagged player. Wording from Luke; football says "snap". */
+export function injuryNote(league: string | null | undefined): string {
+  const unit = league === "nfl" || league === "ncaaf" ? "a snap" : "the game";
+  return `Polymarket US has no injury protection: once he plays ${unit}, his stats stand; if he doesn't play, the leg settles at last fair price.`;
+}
+
 export type LegReport = {
+  /** Set when the leg's player is on the ESPN injury report (questionable, doubtful, out, day-to-day). */
+  injury?: InjuryFlag | null;
   /** Free accounts: how many reasons past the first three were held back for VIP. */
   hidden?: { pros: number; cons: number };
   title: string;
@@ -733,7 +752,7 @@ function propLeg(input: LegInput, g: GameResearch, p: PlayerResearch | null): Le
   const label = statLabel(g.league, input.stat);
   const title = `${input.athleteName ?? p?.name ?? "Player"} ${pick === "over" ? "over" : "under"} ${line ?? ""} ${/[A-Z]{2}|\(/.test(label) ? label : label.toLowerCase()}`.replace(/\s+/g, " ").trim();
   const who = input.athleteName ?? p?.name;
-  const base: Omit<LegReport, "score" | "lean" | "facts" | "pros" | "cons"> = { player: who ? { name: who, id: input.athleteId ?? null } : undefined, pickWord: pick, title, sub: g.label, league: g.league, gameId: g.id, sameGameKey: `${g.league}/${g.id}`, implied: input.odds != null ? implied(input.odds) : null, odds: input.odds ?? null, mark: { abbr: p?.team ?? "", img: p?.headshot ?? null, logo: false }, heat: input.athleteId && input.stat && line != null ? { athleteId: input.athleteId, stat: input.stat, line, under: pick === "under" } : undefined, gameState: g.state, gameStart: g.start, statName: label };
+  const base: Omit<LegReport, "score" | "lean" | "facts" | "pros" | "cons"> = { player: who ? { name: who, id: input.athleteId ?? null } : undefined, pickWord: pick, title, sub: g.label, league: g.league, gameId: g.id, sameGameKey: `${g.league}/${g.id}`, implied: input.odds != null ? implied(input.odds) : null, odds: input.odds ?? null, mark: { abbr: p?.team ?? "", img: p?.headshot ?? null, logo: false }, heat: input.athleteId && input.stat && line != null ? { athleteId: input.athleteId, stat: input.stat, line, under: pick === "under" } : undefined, gameState: g.state, gameStart: g.start, statName: label, injury: injuryFlag(who ? [...g.home.injuries, ...g.away.injuries].find((i) => i.name.toLowerCase() === who.toLowerCase())?.status : null) };
   if (!p || !p.games.length) {
     // No player log: say so. Team scoring is never a stand-in for a player's own stat.
     facts.push({ label: "Game log", value: `Not enough data: ESPN has no ${label.toLowerCase()} game log for ${who ?? "this player"}` });

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { normalizeStat, pendingMessage, statFromMarket, statLabel, PENDING_BREAKDOWN } from "../src/lib/breakdown";
+import { injuryFlag, injuryNote, normalizeStat, pendingMessage, statFromMarket, statLabel, PENDING_BREAKDOWN } from "../src/lib/breakdown";
 import { parseGameLog } from "../src/lib/researchParse";
 
 // NFL stat names: a kicker's "goals" are field goals, tackles and sacks are the defender's own.
@@ -45,4 +45,13 @@ assert.equal(pendingMessage({ facts, gameState: "in" }, now).includes("closer to
 assert.equal(pendingMessage({ facts, gameState: "pre", gameStart: "2026-12-06T13:00:00Z" }, now).includes("closer to game time"), false); // near kickoff
 assert.equal(pendingMessage({ facts, gameState: "pre", gameStart: "2026-12-06T21:00:00Z" }, now), PENDING_BREAKDOWN);
 assert.match(pendingMessage({ facts, gameState: "in" }, now), /ESPN has no tackles game log for X/);
+// Injury flag: only real risk statuses on the ESPN report.
+assert.equal(injuryFlag("Questionable")?.level, "questionable");
+assert.equal(injuryFlag("Doubtful")?.level, "doubtful");
+assert.equal(injuryFlag("Out")?.level, "out");
+assert.equal(injuryFlag("Injured Reserve")?.level, "out");
+assert.equal(injuryFlag("Day-To-Day")?.level, "other");
+assert.equal(injuryFlag("Probable"), null);
+assert.equal(injuryFlag(undefined), null);
+assert.match(injuryNote("nfl"), /no injury protection: once he plays a snap, his stats stand; if he doesn't play, the leg settles at last fair price/);
 console.log("leg breakdown ok");

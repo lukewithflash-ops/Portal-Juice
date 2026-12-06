@@ -1,0 +1,117 @@
+/**
+ * Broadcast layer for the live play drawing. Pure: every word and number comes from the ESPN play
+ * (its type, spots, text and score flag). Nothing is invented; a play ESPN gave no place for gets a text callout only.
+ */
+import type { LiveSnap } from "@/lib/live";
+import type { VizSpec } from "@/lib/playViz";
+
+export type CalloutTone = "gold" | "red" | "cyan" | "white";
+export type Callout = { text: string; sub: string | null; tone: CalloutTone };
+export type Cam = { x: number; y: number; s: number };
+
+const who = (s: VizSpec) => s.player;
+
+/** The big banner for a play, or null when it is just a play. */
+export function calloutFor(s: VizSpec): Callout | null {
+  const cap = s.caption ?? "";
+  if (s.sport === "football") {
+    if (s.td) return { text: "TOUCHDOWN", sub: who(s), tone: "gold" };
+    if (s.turnover) return { text: /intercept/i.test(cap) ? "INTERCEPTION" : /fumble/i.test(cap) ? "FUMBLE" : "TURNOVER", sub: null, tone: "red" };
+    if (s.kind === "sack") return { text: "SACK", sub: who(s), tone: "red" };
+    if (s.kind === "fg") return s.good === false ? { text: "NO GOOD", sub: null, tone: "red" } : s.good ? { text: "FIELD GOAL", sub: who(s), tone: "gold" } : null;
+    if (s.kind === "xp") return s.good ? { text: "EXTRA POINT", sub: null, tone: "gold" } : s.good === false ? { text: "NO GOOD", sub: null, tone: "red" } : null;
+    if (s.kind === "penalty") return { text: "FLAG", sub: null, tone: "white" };
+    if (s.first && (s.kind === "run" || s.kind === "pass")) return { text: "FIRST DOWN", sub: who(s), tone: "cyan" };
+    if (s.big === "gain") return { text: "BIG GAIN", sub: who(s), tone: "cyan" };
+    return null;
+  }
+  if (s.sport === "court") {
+    if (s.kind === "shot" && s.made && s.points >= 3) return { text: "FROM DEEP", sub: who(s), tone: "gold" };
+    if (s.kind === "shot" && s.made && /dunk/i.test(cap)) return { text: "SLAM", sub: who(s), tone: "gold" };
+    if (s.kind === "block") return { text: "BLOCK", sub: who(s), tone: "cyan" };
+    if (s.kind === "steal") return { text: "STEAL", sub: who(s), tone: "red" };
+    return null;
+  }
+  if (s.sport === "rink") return s.kind === "goal" ? { text: "GOAL", sub: who(s), tone: "gold" } : s.kind === "save" ? { text: "SAVE", sub: null, tone: "cyan" } : null;
+  if (s.sport === "pitch") return s.kind === "goal" ? { text: "GOAL", sub: who(s), tone: "gold" } : s.booking === "red" ? { text: "RED CARD", sub: who(s), tone: "red" } : null;
+  if (s.sport === "diamond") return s.kind === "hr" ? { text: "HOME RUN", sub: who(s), tone: "gold" } : null;
+  return null;
+}
+
+/** Where the camera looks while the play runs. Null = leave the wide view. */
+export function cameraFor(s: VizSpec): Cam | null {
+  if (s.sport === "football") {
+    if (s.kind === "penalty") return null;
+    const span = Math.abs(s.x2 - s.x1);
+    const sc = s.kind === "kickoff" || s.kind === "punt" ? 1.12 : s.kind === "fg" || s.kind === "xp" ? 1.3 : span <= 18 ? 1.9 : span <= 40 ? 1.5 : 1.22;
+    return { x: (s.x1 + s.x2) / 2, y: 27, s: sc };
+  }
+  if (s.sport === "court" && s.kind === "shot" && s.x !== null && s.y !== null) return { x: (s.x + 25) / 2, y: (s.y + 5) / 2, s: 1.45 };
+  return null;
+}
+
+/** Where the big banner sits, in the surface's own units, with its text size. It stays inside what the camera shows. */
+export function bannerSpot(s: VizSpec, cam: Cam | null, chars = 8): { x: number; y: number; size: number } {
+  if (s.sport === "football") {
+    const sc = cam?.s ?? 1;
+    const size = 5.2;
+    const w = Math.max(size * 4, chars * size * 0.62 + size * 1.6) + 4;
+    const hw = 60 / sc;
+    const mid = Math.max(hw, Math.min(120 - hw, cam?.x ?? (s.x1 + s.x2) / 2));
+    const lo = mid - hw + w / 2 + 1;
+    const hi = mid + hw - w / 2 - 1;
+    return { x: lo > hi ? mid : Math.max(lo, Math.min(hi, mid)), y: 27 - 13 / sc, size };
+  }
+  if (s.sport === "court") return { x: 25, y: 13, size: 2.9 };
+  if (s.sport === "rink") return { x: 0, y: -20, size: 10 };
+  return { x: 60, y: 18, size: 7 };
+}
+
+const norm = (v: string) => v.toLowerCase().replace(/[^a-z]/g, "");
+
+/** Jersey number for the player ESPN named ("K.Williams", "Caleb Williams") on the acting team. Null unless exactly one box player matches. */
+export function jerseyFor(snap: Pick<LiveSnap, "boxes" | "homeAbbr" | "awayAbbr">, name: string | null, side: "home" | "away" | null): string | null {
+  if (!name) return null;
+  const parts = name.replace(/\./g, ". ").trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return null;
+  const last = norm(parts[parts.length - 1]);
+  const first = norm(parts[0]);
+  if (!last) return null;
+  const abbr = side === "home" ? snap.homeAbbr : side === "away" ? snap.awayAbbr : null;
+  const boxes = abbr ? snap.boxes.filter((b) => b.abbr === abbr) : snap.boxes;
+  const hits = boxes.flatMap((b) => b.players).filter((p) => {
+    const bits = p.name.trim().split(/\s+/);
+    return norm(bits[bits.length - 1]) === last && norm(bits[0])[0] === first[0] && !!p.jersey;
+  });
+  return hits.length === 1 ? (hits[0].jersey as string) : null;
+}
+
+/** The stage's camera transform: zoom on (x, y) inside a w x h view, never showing past the edges. */
+export function camTransform(cam: Cam | null, vb: { x: number; y: number; w: number; h: number }): string {
+  if (!cam) return "translate(0px, 0px) scale(1) translate(0px, 0px)";
+  const hw = vb.w / (2 * cam.s);
+  const hh = vb.h / (2 * cam.s);
+  const cx = Math.max(vb.x + hw, Math.min(vb.x + vb.w - hw, cam.x));
+  const cy = Math.max(vb.y + hh, Math.min(vb.y + vb.h - hh, cam.y));
+  const mx = vb.x + vb.w / 2;
+  const my = vb.y + vb.h / 2;
+  return `translate(${mx}px, ${my}px) scale(${cam.s}) translate(${-cx}px, ${-cy}px)`;
+}
+
+/** The emote for a slip player's stat, chosen from the real market name on the slip. */
+export function emoteFor(market: string | null | undefined): { icon: string; word: string } {
+  const m = (market ?? "").toLowerCase();
+  if (/touchdown|\btd\b/.test(m)) return { icon: "🏈", word: "SCORE" };
+  if (/reception|receiving|catch/.test(m)) return { icon: "🙌", word: "CATCH" };
+  if (/rush/.test(m)) return { icon: "💨", word: "RUN" };
+  if (/pass|completion/.test(m)) return { icon: "🎯", word: "THROW" };
+  if (/strikeout|\bk\b/.test(m)) return { icon: "🔥", word: "STRIKEOUT" };
+  if (/home run|hits|bases|rbi/.test(m)) return { icon: "💥", word: "HIT" };
+  if (/rebound/.test(m)) return { icon: "💪", word: "BOARD" };
+  if (/assist/.test(m)) return { icon: "🪄", word: "DIME" };
+  if (/three|3pt|3-pt/.test(m)) return { icon: "🎯", word: "FROM DEEP" };
+  if (/point|pts/.test(m)) return { icon: "🏀", word: "BUCKET" };
+  if (/block|steal/.test(m)) return { icon: "🛡️", word: "DEFENSE" };
+  if (/goal|shot|save/.test(m)) return { icon: "🥅", word: "SHOT" };
+  return { icon: "⭐", word: "MOMENT" };
+}
