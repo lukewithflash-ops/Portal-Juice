@@ -96,5 +96,6 @@ assert.ok(camTransform({ x: 118, y: 27, s: 1 }, win, whole).endsWith("translate(
   const k = fb({ x1: 60, x2: 66 });
   const bs = bannerSpot(k, cameraFor(k, 54), 10, 54);
   assert.ok(bs.size < 5.2 && bs.size >= 2.2, "banner text shrinks to fit the narrow window: " + bs.size);
+  assert.ok(bs.y + bs.size < 24, "banner stays above the formation at the hash: y=" + bs.y);
 }
 console.log("broadcast ok");

@@ -67,7 +67,11 @@ export function bannerSpot(s: VizSpec, cam: Cam | null, chars = 8, viewW = 120):
     const mid = Math.max(hw, Math.min(120 - hw, cam?.x ?? (s.x1 + s.x2) / 2));
     const lo = mid - hw + w / 2 + 1;
     const hi = mid + hw - w / 2 - 1;
-    return { x: lo > hi ? mid : Math.max(lo, Math.min(hi, mid)), y: 27 - 13 / sc, size };
+    const x = lo > hi ? mid : Math.max(lo, Math.min(hi, mid));
+    // Sit in the top of the visible window, above the formation at the hash (y=27), so the name and jersey stay readable.
+    const top = 27 - 54 / (2 * sc);
+    const y = Math.max(size * 1.35, top + size * 1.25);
+    return { x, y, size };
   }
   if (s.sport === "court") return { x: 25, y: 13, size: 2.9 };
   if (s.sport === "rink") return { x: 0, y: -20, size: 10 };

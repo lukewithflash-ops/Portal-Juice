@@ -770,7 +770,7 @@ function Field({ snap, awayColor, homeColor, freshIds, portrait = false, childre
   const newest = trail.length ? trail[trail.length - 1] : null;
   const newestPlay = newest ? snap.plays.find((p) => p.id === newest.id) ?? null : null;
   return (
-    <svg viewBox={portrait ? "0 0 54 54" : "0 0 120 54"} preserveAspectRatio="xMidYMid meet" aria-label="Field" data-portrait={portrait ? "1" : undefined}>
+    <svg viewBox={portrait ? "0 0 54 54" : "0 0 120 54"} preserveAspectRatio="xMidYMid meet" overflow="hidden" aria-label="Field" data-portrait={portrait ? "1" : undefined}>
       <defs>
         <linearGradient id="turf" x1="0" x2="1">
           <stop offset="0" stopColor="#0b3a1d" />
@@ -812,7 +812,7 @@ function Field({ snap, awayColor, homeColor, freshIds, portrait = false, childre
           {label}
         </text>
       ) : null}
-      {trail.length ? <DriveTrail trail={trail} color={trailColor} newestPlay={newestPlay} /> : null}
+      {trail.length && !portrait ? <DriveTrail trail={trail} color={trailColor} newestPlay={newestPlay} /> : null}
       {start !== null && ball !== null ? (
         <>
           {!trail.length ? <rect x={Math.min(start, ball)} y="24.5" width={Math.abs(ball - start)} height="5" rx="2.5" fill={offense} opacity="0.55" /> : null}
