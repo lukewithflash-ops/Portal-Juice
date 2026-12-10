@@ -22,7 +22,8 @@ function TallyTile({ label, t }: { label: string; t: OfficialTally }) {
       <div className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">{label}</div>
       <div className="mt-1 text-2xl font-black text-[color:var(--flat)]">{t.n ? formatRecord(t) : "—"}</div>
       <div className="mt-1 text-sm font-bold text-zinc-300">
-        {t.counted ? `${formatUnits(t.units)} units${t.roi != null ? ` · ${t.roi}% ROI` : ""}` : t.n ? "Units need a posted price" : "No graded picks"}
+        <span className="web-only">{t.counted ? `${formatUnits(t.units)} units${t.roi != null ? ` · ${t.roi}% ROI` : ""}` : t.n ? "Units need a posted price" : "No graded picks"}</span>
+        <span className="native-only">{t.w + t.l > 0 ? `${Math.round((t.w / (t.w + t.l)) * 100)}% hit rate` : "No graded picks"}</span>
       </div>
     </div>
   );
@@ -38,7 +39,7 @@ function BreakdownTable({ title, rows }: { title: string; rows: OfficialBoard["b
           <tr className="text-[10px] uppercase tracking-wider text-zinc-500">
             <th className="py-1 font-bold">Group</th>
             <th className="py-1 font-bold">Record</th>
-            <th className="py-1 font-bold">Units</th>
+            <th className="web-only py-1 font-bold">Units</th>
           </tr>
         </thead>
         <tbody>
@@ -46,7 +47,7 @@ function BreakdownTable({ title, rows }: { title: string; rows: OfficialBoard["b
             <tr key={r.key} className="border-t border-white/10">
               <td className="py-1.5 font-bold text-white">{r.label}</td>
               <td className="py-1.5 tabular text-zinc-200">{formatRecord(r.tally)}</td>
-              <td className="py-1.5 tabular font-bold text-zinc-200">{r.tally.counted ? formatUnits(r.tally.units) : "—"}</td>
+              <td className="web-only py-1.5 tabular font-bold text-zinc-200">{r.tally.counted ? formatUnits(r.tally.units) : "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -74,7 +75,7 @@ function PickRow({ row }: { row: OfficialRow }) {
           </div>
           <div className="shrink-0 text-right">
             <span className={"inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-[11px] font-black " + resultTone(row.result)}>{resultLetter(row.result)}</span>
-            <div className="mt-1 tabular text-[13px] font-black text-zinc-200">{formatUnits(row.units)}</div>
+            <div className="web-only mt-1 tabular text-[13px] font-black text-zinc-200">{formatUnits(row.units)}</div>
           </div>
         </div>
       </Link>

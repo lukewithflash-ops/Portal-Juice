@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useIsNative } from "@/lib/useNative";
 import { pickKind } from "@/lib/ledger";
 import { shareImageNative } from "@/lib/native";
 import { bankroll, clvOf, clvSummary, currentStreak, marketOf, moneyBy, type Close, type ClvRow, type MoneyRow } from "@/lib/trackerPro";
@@ -263,6 +264,8 @@ function ShareRecord({ picks }: { picks: Pick[] }) {
 
 /** Bankroll curve, units/ROI/streaks by sport, market and book, CLV, and a shareable record image. */
 export default function TrackerPro({ picks }: { picks: Pick[] }) {
+  // iOS app: no bankroll, units, ROI or closing-line sections (App Review 2.3.6).
+  if (useIsNative()) return null;
   return (
     <>
       <ShareRecord picks={picks} />

@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useIsNative } from "@/lib/useNative";
 
 /** Big obvious entry to the shop + free coin challenges. Hidden when coins are off. */
 export default function ShopEntry() {
+  const native = useIsNative();
   const [on, setOn] = useState<null | { bal: number | null; ready: number }>(null);
   useEffect(() => {
     fetch("/api/coins", { cache: "no-store" })
@@ -16,7 +18,7 @@ export default function ShopEntry() {
       })
       .catch(() => {});
   }, []);
-  if (!on) return null;
+  if (!on || native) return null; // iOS app: no shop
   return (
     <Link href="/coins" data-testid="shop-entry" className="shop-entry press relative flex items-center gap-3 overflow-hidden rounded-2xl p-3.5">
       <span className="shop-entry-orb" aria-hidden>🛍️</span>

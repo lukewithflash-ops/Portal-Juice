@@ -40,16 +40,16 @@ export default function OddsCalcClient() {
   return (
     <div className="mx-auto max-w-xl space-y-5" data-testid="odds-calc">
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500">Single bet</h2>
+        <h2 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500"><span className="web-only">Single bet</span><span className="native-only">Odds to chance</span></h2>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Field label="American odds" value={odds} onChange={setOdds} placeholder="-110" />
-          <Field label="Stake" value={stake} onChange={setStake} placeholder="100" />
+          <div className="web-only"><Field label="Stake" value={stake} onChange={setStake} placeholder="100" /></div>
         </div>
         {single ? (
           <dl className="mt-3 grid grid-cols-3 gap-2 text-[13px] tabular">
             <div><dt className="text-[10px] uppercase text-zinc-500">Implied</dt><dd className="font-bold text-white">{(single.implied * 100).toFixed(1)}%</dd></div>
-            <div><dt className="text-[10px] uppercase text-zinc-500">Profit</dt><dd className="font-bold text-[color:var(--plus)]">+{single.profit.toFixed(2)}</dd></div>
-            <div><dt className="text-[10px] uppercase text-zinc-500">If it hits</dt><dd className="font-bold text-white">{single.payout.toFixed(2)}</dd></div>
+            <div className="web-only"><dt className="text-[10px] uppercase text-zinc-500">Profit</dt><dd className="font-bold text-[color:var(--plus)]">+{single.profit.toFixed(2)}</dd></div>
+            <div className="web-only"><dt className="text-[10px] uppercase text-zinc-500">If it hits</dt><dd className="font-bold text-white">{single.payout.toFixed(2)}</dd></div>
           </dl>
         ) : (
           <p className="mt-3 text-[13px] text-zinc-500">Enter valid American odds (−100 or longer, or +100 or longer) and a stake.</p>
@@ -70,7 +70,7 @@ export default function OddsCalcClient() {
         )}
       </section>
 
-      <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+      <section className="web-only rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <h2 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500">Parlay</h2>
         <p className="mt-1 text-[12px] text-zinc-500">One American price per line, comma or new line. This is just the combined price math, not a recommendation.</p>
         <label className="mt-3 block">

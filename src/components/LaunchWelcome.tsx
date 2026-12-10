@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsNative } from "@/lib/useNative";
 
 const KEY = "pj-welcome-v3";
 const SLIDES = [
@@ -10,9 +11,16 @@ const SLIDES = [
   { icon: "🔞", title: "21+ · info and fun only", body: "No real-money wagering: Portal Juice never takes a bet or holds money. For adults 21+ (18+ where legal). If betting stops being fun, call or text 1-800-GAMBLER." },
 ];
 
+/** iOS app wording: ESPN numbers only, record and hit rate instead of units and ROI (App Review 2.3.6). */
+const NATIVE_BODY: Record<number, string> = {
+  0: "Hit rates for every prop (L5, L10, L20, vs this opponent), line moves with sparklines, and a Why-the-lean on each game. Real ESPN numbers. Nothing made up.",
+  1: "Log picks and follow them live. See your record, streaks and hit rate. Get a ping when your pick goes live and when it grades.",
+};
+
 /** First open only: short onboarding with a portal burst. Portaled to body so no transformed parent traps it. */
 export default function LaunchWelcome() {
   const [i, setI] = useState<number | null>(null);
+  const native = useIsNative();
   useEffect(() => {
     const t = setTimeout(() => {
       try {
@@ -28,7 +36,7 @@ export default function LaunchWelcome() {
     } catch {}
     setI(null);
   };
-  const s = SLIDES[i];
+  const s = native && NATIVE_BODY[i] ? { ...SLIDES[i], body: NATIVE_BODY[i] } : SLIDES[i];
   const last = i === SLIDES.length - 1;
   return createPortal(
     <div className="welcome fixed inset-0 z-[200] flex items-end justify-center bg-black/70 p-4 pb-[calc(env(safe-area-inset-bottom)+20px)] backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Welcome" data-testid="welcome">

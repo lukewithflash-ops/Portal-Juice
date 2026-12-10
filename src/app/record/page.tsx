@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
+import { isNativeRequest } from "@/lib/nativeServer";
 import { OfficialRecordBoard } from "@/components/OfficialRecordBoard";
 import { loadOfficialBoard } from "@/lib/officialRecordStore";
 import { formatRecord, formatUnits, OFFICIAL_NOTE } from "@/lib/officialRecord";
@@ -26,10 +27,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RecordPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
-  const [board, sp] = await Promise.all([loadOfficialBoard(), searchParams]);
+  const [board, sp, native] = await Promise.all([loadOfficialBoard(), searchParams, isNativeRequest()]);
   return (
     <>
-      <PageHeader title="Official record" sub={OFFICIAL_NOTE} />
+      <PageHeader title="Official record" sub={native ? "Every official pick is listed, including losses. VIP picks appear after kickoff. Not a guarantee." : OFFICIAL_NOTE} />
       <OfficialRecordBoard board={board} limit={sp.all ? undefined : 40} />
       <p className="mt-6 text-center text-[12px] text-zinc-500">
         Also on <Link href="/lines" className="font-semibold text-[color:var(--gold)]">Lines</Link> and <Link href="/vip" className="font-semibold text-[color:var(--gold)]">VIP</Link>.

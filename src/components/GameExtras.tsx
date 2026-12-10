@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useIsNative } from "@/lib/useNative";
 import type { LiveSnap } from "@/lib/live";
 import { clockSecs } from "@/lib/liveClock";
 
@@ -66,6 +67,7 @@ type Call = { side: "away" | "home"; result: "open" | "hit" | "miss" | "void" } 
 
 /** Free fun call: who scores next. Coins only (a daily challenge), never money. Settled by the real score. */
 export function NextScoreCall({ league, id, snap }: { league: string; id: string; snap: LiveSnap }) {
+  const native = useIsNative();
   const [call, setCall] = useState<Call>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(true);
@@ -82,7 +84,7 @@ export function NextScoreCall({ league, id, snap }: { league: string; id: string
       .catch(() => {});
     return () => { stop = true; };
   }, [league, id, score]);
-  if (snap.state !== "in") return null;
+  if (snap.state !== "in" || native) return null; // iOS app: no coin-challenge calls
   async function make(side: "away" | "home") {
     setMsg(null);
     const r = await fetch("/api/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, id, side }) });

@@ -371,7 +371,7 @@ export default function GameChatDock({ league, id, label }: { league: string; id
               <div className="mb-1.5 flex gap-1 overflow-x-auto">
                 {myLegs.length ? <button type="button" onClick={() => setPosOpen(true)} className="press shrink-0 rounded-full border border-[color:var(--portal-green)]/60 px-2.5 text-[12px] font-black text-[color:var(--portal-green)]" data-testid="gamechat-share">Share my pick</button> : null}
                 {emotes.map((e) => <button key={e} type="button" onClick={() => setText((t) => `${t}${emoteGlyph(e)}`)} className="press h-8 w-8 shrink-0 rounded-lg bg-white/[0.04] text-[17px]" aria-label={`Insert ${e}`}><span className={emoteAnim(e) ? `emo-${emoteAnim(e)}` : ""}>{emoteGlyph(e)}</span></button>)}
-                <a href="/coins" className="press shrink-0 rounded-full border border-[color:var(--gold)]/50 px-2.5 text-[12px] font-black leading-8 text-[color:var(--gold)]" data-testid="gamechat-shop">+ Emotes</a>
+                <a href="/coins" className="web-only press shrink-0 rounded-full border border-[color:var(--gold)]/50 px-2.5 text-[12px] font-black leading-8 text-[color:var(--gold)]" data-testid="gamechat-shop">+ Emotes</a>
               </div>
               <div className="flex items-end gap-2">
                 <span className="pb-[3px]"><SharePosButton onClick={() => setPosOpen(true)} /></span>

@@ -72,7 +72,7 @@ export default async function DailyPage() {
                   <span className="block truncate text-[14px] font-bold text-white">{r.pick}</span>
                   <span className="block truncate text-[11px] text-zinc-500">{r.matchup} · {r.kindLabel}{r.final ? ` · ${r.final}` : ""}</span>
                 </span>
-                <span className="shrink-0 text-[12px] font-bold tabular text-zinc-300">{r.units != null ? `${formatUnits(r.units)}u` : "—"}</span>
+                <span className="web-only shrink-0 text-[12px] font-bold tabular text-zinc-300">{r.units != null ? `${formatUnits(r.units)}u` : "—"}</span>
               </li>
             ))}
           </ul>

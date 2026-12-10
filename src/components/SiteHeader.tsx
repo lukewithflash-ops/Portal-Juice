@@ -8,6 +8,7 @@ import StreakGlow from "@/components/StreakGlow";
 import DayStreakChip from "@/components/DayStreakChip";
 import VipBadge from "@/components/VipBadge";
 import CoinPill from "@/components/CoinPill";
+import { useIsNative } from "@/lib/useNative";
 import { useLiveHub } from "@/components/LiveHub";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -49,6 +50,7 @@ export default function SiteHeader() {
   }, []);
   const [showTagline, setShowTagline] = useState(true);
   const { odds, setOdds, team } = usePrefs();
+  const native = useIsNative();
   const liveCount = useLiveHub().live.length;
   // Portal ring spins open on launch (once a session) and on big moments.
   const [spinN, setSpinN] = useState(0);
@@ -117,12 +119,12 @@ export default function SiteHeader() {
               type="button"
               className="hdr-odds shrink-0 rounded-lg border border-white/10 px-1.5 py-1 text-[11px] font-bold text-zinc-200 sm:px-2"
               aria-pressed={odds === "pct"}
-              aria-label={odds === "pct" ? "Implied chance. Tap for American odds." : "American odds. Tap for implied chance."}
+              aria-label={odds === "pct" ? (native ? "Implied chance. Tap for price format." : "Implied chance. Tap for American odds.") : (native ? "Price format. Tap for implied chance." : "American odds. Tap for implied chance.")}
               title={IMPLIED_TIP}
               onClick={() => setOdds(odds === "pct" ? "american" : "pct")}
             >
               <span className="sm:hidden" aria-hidden>{odds === "pct" ? "%" : "+110"}</span>
-              <span className="sr-only sm:not-sr-only">{odds === "pct" ? "Implied chance" : "American odds"}</span>
+              <span className="sr-only sm:not-sr-only">{odds === "pct" ? "Implied chance" : native ? "Price" : "American odds"}</span>
             </button>
             <AccountButton />
           </div>

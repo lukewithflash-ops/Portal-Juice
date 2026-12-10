@@ -118,7 +118,7 @@ export default function MyStatsClient() {
             </div>
             <div className="text-[11px] text-zinc-500">Longest: {longestWin} W · {longestLoss} L</div>
             {money.counted ? (
-              <div className="mt-1 text-[13px] tabular text-zinc-300" data-testid="stats-units">
+              <div className="web-only mt-1 text-[13px] tabular text-zinc-300" data-testid="stats-units">
                 {money.profit >= 0 ? "+" : ""}{money.units.toFixed(2)} u · {money.roi == null ? "—" : `${money.roi}%`} ROI
                 <span className="block text-[11px] font-normal text-zinc-500">From your logged odds and stake (1 unit if you didn’t enter a stake). Pushes don’t add to risked.</span>
               </div>

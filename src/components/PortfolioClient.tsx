@@ -128,7 +128,7 @@ export default function PortfolioClient() {
         >
           Log a pick.
         </button>
-        <p className="text-xs text-zinc-500">For picks you already made at a book. Saved on this device only.</p>
+        <p className="text-xs text-zinc-500"><span className="web-only">For picks you already made at a book. Saved on this device only.</span><span className="native-only">Track your picks. Saved on this device only.</span></p>
         <Link href="/notes" className="text-xs font-black text-purple-200 hover:text-white" data-testid="log-notes-link">
           📝 Notes
         </Link>

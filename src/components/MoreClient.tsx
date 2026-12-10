@@ -54,8 +54,10 @@ function Chevron() {
 }
 
 /** Profile tab: who you are up top, then grouped rows like an iOS settings screen. */
-export default function MoreClient({ coins = false }: { coins?: boolean }) {
-  const groups = coins ? GROUPS.map((g) => (g.title === "You" ? { ...g, rows: [{ href: "/coins", label: "Coins & Style", sub: "Challenges, home themes, jerseys, emotes" }, { href: "/pickem", label: "Game Day Pick-em", sub: "Pick today\u2019s winners, climb the leaderboard" }, ...g.rows] } : g)) : GROUPS;
+export default function MoreClient({ coins = false, native = false }: { coins?: boolean; native?: boolean }) {
+  const groups0 = coins ? GROUPS.map((g) => (g.title === "You" ? { ...g, rows: [{ href: "/coins", label: "Coins & Style", sub: "Challenges, home themes, jerseys, emotes" }, { href: "/pickem", label: "Game Day Pick-em", sub: "Pick today\u2019s winners, climb the leaderboard" }, ...g.rows] } : g)) : GROUPS;
+  // iOS app: plain converter wording, no stake or profit.
+  const groups = native ? groups0.map((g) => ({ ...g, rows: g.rows.map((r) => (r.href === "/check/odds" ? { ...r, label: "Odds converter", sub: "Odds to implied chance and no-vig" } : r)) })) : groups0;
   const a = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
   const { team, setTeam } = usePrefs();
   const [pick, setPick] = useState(false);
@@ -116,7 +118,7 @@ export default function MoreClient({ coins = false }: { coins?: boolean }) {
         </div>
       </section>
 
-      <BookSyncSection />
+      {native ? null : <BookSyncSection />}
 
       {groups.map((g) => (
         <section key={g.title}>

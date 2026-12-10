@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsNative } from "@/lib/useNative";
 
 type Gift = { from: string; note: string; coins: number; ts: number };
 
 /** A gift note shows once on the next open, then lives on in coin history. In dev, ?giftPreview=1 renders a sample (nothing is saved). */
 export default function GiftNotePopup() {
+  const native = useIsNative();
   const [g, setG] = useState<Gift | null>(null);
   const [preview, setPreview] = useState(false);
   useEffect(() => {
@@ -25,7 +27,7 @@ export default function GiftNotePopup() {
     }, 900);
     return () => clearTimeout(t);
   }, []);
-  if (!g) return null;
+  if (!g || native) return null; // iOS app: no coin gifts
   const close = () => {
     setG(null);
     if (!preview) fetch("/api/coins", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "gift-seen" }) }).catch(() => null);

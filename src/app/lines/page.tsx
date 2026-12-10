@@ -45,7 +45,7 @@ export default async function LinesPage() {
       </div>
       <section className="mb-4 grid grid-cols-2 gap-3" data-testid="breakdown-entry" aria-label="Breakdown tools">
         <Link href="/breakdown#parlay" data-testid="parlay-entry" className="block rounded-2xl border border-[color:var(--gold)]/30 bg-[color:var(--gold)]/[0.06] px-4 py-3 active:opacity-80">
-          <p className="text-[14px] font-bold text-white">Parlay Breakdown</p>
+          <p className="text-[14px] font-bold text-white"><span className="web-only">Parlay</span><span className="native-only">Slip</span> Breakdown</p>
           <p className="text-[12px] leading-4 text-zinc-400">Real hit chance, fair multiplier, weakest leg.</p>
           <span className="mt-1 block text-[12px] font-semibold text-[color:var(--gold)]">Open →</span>
         </Link>

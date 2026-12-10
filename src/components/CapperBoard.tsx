@@ -6,9 +6,9 @@ import CapperDelete from "@/components/CapperDelete";
 const tone = (r: CapperPick["result"]) => (r === "win" ? "bg-[color:var(--gold)] text-black" : r === "loss" ? "bg-[color:var(--minus)] text-white" : "bg-white/15 text-white");
 const letter = (r: CapperPick["result"]) => (r === "win" ? "W" : r === "loss" ? "L" : "P");
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub, hideNative }: { label: string; value: string; sub?: string; hideNative?: boolean }) {
   return (
-    <div className="foil-tile rounded-2xl p-3">
+    <div className={"foil-tile rounded-2xl p-3" + (hideNative ? " web-only" : "")}>
       <div className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">{label}</div>
       <div className="mt-1 text-xl font-black tabular text-[color:var(--flat)]">{value}</div>
       {sub ? <div className="mt-0.5 text-[11px] font-bold text-zinc-400">{sub}</div> : null}
@@ -29,7 +29,7 @@ function Curve({ picks }: { picks: CapperPick[] }) {
   const up = vals[vals.length - 1] >= 0;
   const color = up ? "var(--portal-green)" : "var(--minus)";
   return (
-    <section className="foil-tile rounded-2xl p-3" data-testid="capper-curve">
+    <section className="web-only foil-tile rounded-2xl p-3" data-testid="capper-curve">
       <div className="mb-1 flex items-baseline justify-between">
         <h2 className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Units over time</h2>
         <span className="text-[12px] font-black tabular" style={{ color }}>{formatUnits(vals[vals.length - 1])}u</span>
@@ -52,17 +52,17 @@ function Row({ p, canDel, masked }: { p: CapperPick; canDel?: boolean; masked?: 
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
             <div className="truncate text-[14px] font-black text-white">{masked ? "VIP pick" : `${capperPickText(p)} ${am(p.odds)}`}</div>
-            <div className="shrink-0 text-[12px] font-bold tabular text-zinc-300">{u == null ? `${p.units}u` : `${formatUnits(u)}u`}</div>
+            <div className="web-only shrink-0 text-[12px] font-bold tabular text-zinc-300">{u == null ? `${p.units}u` : `${formatUnits(u)}u`}</div>
           </div>
           <div className="text-[11px] text-zinc-400">{p.leagueLabel} · {p.label}{p.final ? ` · Final ${p.final}` : ` · ${ptDayTime(p.start)}`}</div>
           {p.clv && (p.clv.pts != null || p.clv.pct != null) ? (
-            <div className={`text-[11px] font-bold ${p.clv.beat ? "text-[color:var(--portal-green)]" : p.clv.beat === false ? "text-[color:var(--minus)]" : "text-zinc-400"}`}>
+            <div className={`web-only text-[11px] font-bold ${p.clv.beat ? "text-[color:var(--portal-green)]" : p.clv.beat === false ? "text-[color:var(--minus)]" : "text-zinc-400"}`}>
               CLV {p.clv.pts != null && p.clv.pts !== 0 ? `${p.clv.pts > 0 ? "+" : ""}${p.clv.pts} pts` : p.clv.pct != null ? `${p.clv.pct > 0 ? "+" : ""}${p.clv.pct}%` : "even"} vs close {p.close?.line != null && p.market !== "ml" ? p.close.line : ""} {am(p.close?.odds)}
             </div>
           ) : null}
           {p.note && !masked ? <p className="mt-1 text-[12px] text-zinc-300">{p.note}</p> : null}
           <div className="mt-0.5 flex items-center gap-2 text-[10px] text-zinc-500">
-            <span>Posted {ptDayTime(p.postedAt)} · {p.units}u{p.provider === "DraftKings" ? " · DK price" : ""}</span>
+            <span>Posted {ptDayTime(p.postedAt)}<span className="web-only"> · {p.units}u{p.provider === "DraftKings" ? " · DK price" : ""}</span></span>
             {canDel ? <CapperDelete id={p.id} /> : null}
           </div>
         </div>
@@ -76,9 +76,9 @@ export function CapperSummary({ picks }: { picks: CapperPick[] }) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="capper-summary">
       <Stat label="Record" value={`${t.w}-${t.l}-${t.p}`} sub={t.rate != null ? `${t.rate}% wins${t.streak ? ` · ${t.streak}` : ""}` : "No graded picks yet"} />
-      <Stat label="Units" value={t.n ? `${formatUnits(t.units)}u` : "0.00u"} sub={`${t.risked}u risked`} />
-      <Stat label="ROI" value={t.roi != null ? `${t.roi > 0 ? "+" : ""}${t.roi}%` : "—"} sub="Profit ÷ risked" />
-      <Stat label="CLV" value={t.clvBeatPct != null ? `${t.clvBeatPct}%` : "—"} sub={t.clvN ? `Beat the close ${t.clvBeat}/${t.clvN}${t.clvAvgPct != null ? ` · avg ${t.clvAvgPct > 0 ? "+" : ""}${t.clvAvgPct}%` : ""}` : "Needs closing lines"} />
+      <Stat hideNative label="Units" value={t.n ? `${formatUnits(t.units)}u` : "0.00u"} sub={`${t.risked}u risked`} />
+      <Stat hideNative label="ROI" value={t.roi != null ? `${t.roi > 0 ? "+" : ""}${t.roi}%` : "—"} sub="Profit ÷ risked" />
+      <Stat hideNative label="CLV" value={t.clvBeatPct != null ? `${t.clvBeatPct}%` : "—"} sub={t.clvN ? `Beat the close ${t.clvBeat}/${t.clvN}${t.clvAvgPct != null ? ` · avg ${t.clvAvgPct > 0 ? "+" : ""}${t.clvAvgPct}%` : ""}` : "Needs closing lines"} />
     </div>
   );
 }

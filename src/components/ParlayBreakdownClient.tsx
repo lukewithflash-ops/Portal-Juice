@@ -26,7 +26,7 @@ export default function ParlayBreakdownClient() {
     <div className="mx-auto max-w-xl space-y-4" data-testid="parlay-breakdown">
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <h2 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500">Legs</h2>
-        <p className="mt-1 text-[12px] leading-4 text-zinc-500">Each leg is American odds or a win % (a Polymarket price works). Add the game if two legs share one.</p>
+        <p className="mt-1 text-[12px] leading-4 text-zinc-500"><span className="web-only">Each leg is American odds or a win % (a Polymarket price works). Add the game if two legs share one.</span><span className="native-only">Each leg is a win % or a price. Add the game if two legs share one.</span></p>
         <ul className="mt-3 space-y-3">
           {legs.map((l, i) => {
             const read = probMap.get(l.id);
@@ -106,16 +106,16 @@ export default function ParlayBreakdownClient() {
         <h2 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500">Ticket</h2>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="block">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Stake ($)</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500"><span className="web-only">Stake ($)</span><span className="native-only">Amount ($)</span></span>
             <input value={stake} onChange={(e) => setStake(e.target.value)} placeholder="optional" inputMode="decimal" className={inputCls + " mt-1 tabular"} />
           </label>
-          <label className="block">
+          <label className="web-only block">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Quoted multiplier (x)</span>
             <input value={quote} onChange={(e) => setQuote(e.target.value)} placeholder="e.g. 12.73" inputMode="decimal" className={inputCls + " mt-1 tabular"} />
           </label>
         </div>
-        <p className="mt-2 text-[11px] leading-4 text-zinc-500">The quote is the total back per $1, stake included (12.73x means $12.73 back on $1).</p>
-        {r.quoteBad ? <p className="mt-1 text-[12px] text-[color:var(--minus)]">Use a multiplier above 1, like 12.73.</p> : null}
+        <p className="web-only mt-2 text-[11px] leading-4 text-zinc-500">The quote is the total back per $1, stake included (12.73x means $12.73 back on $1).</p>
+        {r.quoteBad ? <p className="web-only mt-1 text-[12px] text-[color:var(--minus)]">Use a multiplier above 1, like 12.73.</p> : null}
       </section>
 
       {ready ? (

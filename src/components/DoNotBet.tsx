@@ -44,7 +44,7 @@ export function DoNotBetPanel({ id = "dnb" }: { id?: string }) {
   return (
     <section id={id} className="panel mt-4 rounded-2xl p-4" data-testid="dnb-panel" aria-label="Do Not Bet list">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-200/80">⛔ Do Not Bet</h2>
+        <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-200/80">⛔ <span className="web-only">Do Not Bet</span><span className="native-only">Cold spots</span></h2>
         <span className="text-[10px] text-zinc-500">From your graded Log</span>
       </div>
       {list.length ? (
@@ -109,7 +109,7 @@ export function DoNotBetSummary() {
     <Link href="/lines/stats#dnb" className="panel mb-4 flex items-center gap-3 rounded-2xl px-4 py-3" data-testid="dnb-summary">
       <span aria-hidden className="text-lg">⛔</span>
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-black text-white">Do Not Bet · {list.length} on your list</div>
+        <div className="text-[13px] font-black text-white"><span className="web-only">Do Not Bet</span><span className="native-only">Cold spots</span> · {list.length} on your list</div>
         <div className="truncate text-[11px] text-zinc-400">
           {rows[0] ? <>Worst: <span className="capitalize">{label(rows[0].e)}</span> {recText(rows[0].r.t)}</> : sugg ? `${sugg} suggested from your record` : "Add teams or players you keep missing on"}
         </div>

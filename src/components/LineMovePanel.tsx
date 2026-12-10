@@ -103,7 +103,7 @@ export default function LineMovePanel({ g }: { g: LineMoveInput }) {
         {g.awayMl != null ? <Row label="Moneyline" note={g.away} open={g.awayMlOpen} now={g.awayMl} vals={line(s, "awayMl", g.awayMlOpen, g.awayMl)} fmt={price} goodUp={null} /> : null}
       </div>
 
-      <h3 className="mt-3 text-[11px] font-black uppercase tracking-[0.2em] text-purple-200">Best price</h3>
+      <h3 className="mt-3 text-[11px] font-black uppercase tracking-[0.2em] text-purple-200"><span className="web-only">Best price</span><span className="native-only">Posted price</span></h3>
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
         {sides.map((x) => {
           const b = bestOf(x.books);
@@ -119,7 +119,7 @@ export default function LineMovePanel({ g }: { g: LineMoveInput }) {
         })}
       </div>
       <p className="mt-2 text-[10px] leading-snug text-zinc-500">
-        {book} is the only book in our live feed today, so it’s the best price we can verify. Check your own book before you bet. Moves above are real feed reads every 15 minutes, never filled in.
+        {book} is the only book in our live feed today, so it’s the best price we can verify. <span className="web-only">Check your own book before you bet.</span><span className="native-only">Prices are for reference only.</span> Moves above are real feed reads every 15 minutes, never filled in.
       </p>
     </section>
   );
