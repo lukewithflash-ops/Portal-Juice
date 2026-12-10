@@ -157,7 +157,7 @@ export function BetsDock({ variant }: { variant: "bar" | "side" }) {
     >
       <div className="flex items-center gap-2">
         <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => !side && setOpen((v) => !v)} aria-expanded={expanded}>
-          <span className="text-[10px] font-black uppercase tracking-[0.18em] tone-gold">⭐ Your bets</span>
+          <span className="text-[10px] font-black uppercase tracking-[0.18em] tone-gold">⭐ <span className="web-only">Your bets</span><span className="native-only">Your picks</span></span>
           {s.total ? (
             <span className="tabular text-[11px] font-black text-white">
               {s.hit} of {s.total} hit
