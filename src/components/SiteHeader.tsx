@@ -123,7 +123,7 @@ export default function SiteHeader() {
               title={IMPLIED_TIP}
               onClick={() => setOdds(odds === "pct" ? "american" : "pct")}
             >
-              <span className="sm:hidden" aria-hidden>{odds === "pct" ? "%" : "+110"}</span>
+              <span className="sm:hidden" aria-hidden>{odds === "pct" ? "%" : native ? "±" : "+110"}</span>
               <span className="sr-only sm:not-sr-only">{odds === "pct" ? "Implied chance" : native ? "Price" : "American odds"}</span>
             </button>
             <AccountButton />
