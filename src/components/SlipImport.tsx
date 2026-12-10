@@ -510,7 +510,7 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
                     />
                   ) : null}
                   <input
-                    className={"field min-w-0 " + (x.row.kind === "spread" ? "col-span-3" : x.row.kind === "moneyline" ? "col-span-6" : x.row.kind === "prop" ? "col-span-3" : "col-span-2")}
+                    className={"web-only field min-w-0 " + (x.row.kind === "spread" ? "col-span-3" : x.row.kind === "moneyline" ? "col-span-6" : x.row.kind === "prop" ? "col-span-3" : "col-span-2")}
                     value={x.row.odds ?? ""}
                     placeholder="Price"
                     aria-label="Price"
@@ -567,7 +567,7 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
               <input className="field mt-1 w-full" inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value)} placeholder="0" />
             </label>
             <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              Book
+              <span className="web-only">Book</span><span className="native-only">Source</span>
               <input className="field mt-1 w-full" value={book} onChange={(e) => setBook(e.target.value)} placeholder="Where you logged it" />
             </label>
           </div>

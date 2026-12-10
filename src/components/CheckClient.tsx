@@ -417,7 +417,7 @@ export default function CheckClient() {
             <span />
           )}
           <label className="block">
-            <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">Odds (optional)</span>
+            <span className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500"><span className="web-only">Odds (optional)</span><span className="native-only">Price (optional)</span></span>
             <input className="field w-full" inputMode="numeric" value={odds} onChange={(e) => setOdds(e.target.value)} placeholder="-110" />
           </label>
         </div>
@@ -489,7 +489,7 @@ export default function CheckClient() {
               disabled={busy}
               className="rounded-xl bg-[color:var(--plus)] px-4 py-3 text-sm font-black text-black disabled:opacity-60"
             >
-              {busy ? "Pulling the numbers…" : legs.length > 1 ? "Break down the parlay" : "Break it down"}
+              {busy ? "Pulling the numbers…" : legs.length > 1 ? <>Break down the <span className="web-only">parlay</span><span className="native-only">slip</span></> : "Break it down"}
             </button>
             <button
               type="button"
@@ -791,7 +791,7 @@ function ParlayPanel({ p, reports }: { p: ParlayReport; reports: Result["reports
   };
   return (
     <article className="foil-tile space-y-2 p-4">
-      <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-purple-200/80">Parlay</span>
+      <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-purple-200/80"><span className="web-only">Parlay</span><span className="native-only">Slip</span></span>
       <div className="flex items-end justify-between gap-3">
         <div>
           <span className="tabular block text-4xl font-black text-[color:var(--flat)]">{p.combined != null ? `${(p.combined * 100).toFixed(1)}%` : "—"}</span>
@@ -834,7 +834,7 @@ function AskAboutParlay({ result }: { result: Result }) {
   ) : (
     <button type="button" onClick={() => setOpen(true)} className="ask-panel flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left text-sm font-black text-white">
       <span className="portal-ring" aria-hidden style={{ ["--glow" as string]: "#a855f7" }} />
-      Ask Portal AI about this parlay
+      <span className="web-only">Ask Portal AI about this parlay</span><span className="native-only">Ask Portal AI about this slip</span>
     </button>
   );
 }

@@ -55,7 +55,7 @@ export function NoteItem({ n, picks, compact = false }: { n: Note; picks: Pick[]
       <div className="flex flex-wrap items-center gap-x-1.5 text-[10px] font-bold text-zinc-500">
         <span>{when(n.createdAt)}</span>
         {n.tag ? <span className="note-clock tabular">{n.tag}</span> : null}
-        {!compact && n.kind === "parlay" ? <span className="text-purple-300">Parlay</span> : null}
+        {!compact && n.kind === "parlay" ? <span className="text-purple-300"><span className="web-only">Parlay</span><span className="native-only">Slip</span></span> : null}
         {!compact && n.gameLabel ? <span className="text-zinc-400">{n.gameLabel}</span> : null}
       </div>
       {edit ? (
@@ -176,10 +176,10 @@ export function ParlayNotes({ slipId, legs }: { slipId: string; legs: Pick[] }) 
   const mine = useMemo(() => notesForSlip(notes, slipId), [notes, slipId]);
   return (
     <div className="note-zone" data-testid="parlay-notes">
-      <div className="text-[10px] font-black uppercase tracking-[0.2em] text-purple-200/80">📝 Parlay notes</div>
+      <div className="text-[10px] font-black uppercase tracking-[0.2em] text-purple-200/80">📝 <span className="web-only">Parlay notes</span><span className="native-only">Slip notes</span></div>
       <NoteList notes={mine} picks={picks} />
       <Composer
-        placeholder="Add a note to this parlay"
+        placeholder="Add a note"
         testid="parlay-note-add"
         onSave={(text) =>
           addNote({

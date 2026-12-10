@@ -40,7 +40,7 @@ export default function GolfBoardView({ b }: { b: GolfBoard }) {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[10px] text-zinc-500">ESPN leaderboard, top 25. No win chance: ESPN posts no odds for golf here.</p>
+      <p className="mt-2 text-[10px] text-zinc-500">ESPN leaderboard, top 25. No win chance: <span className="web-only">ESPN posts no odds for golf here.</span><span className="native-only">ESPN posts no prices for golf here.</span></p>
     </section>
   );
 }

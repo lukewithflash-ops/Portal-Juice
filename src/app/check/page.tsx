@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function CheckPage() {
   return (
     <>
-      <PageHeader title="Breakdown" sub="Check a leg or parlay. Every point cites ESPN." />
+      <PageHeader title="Breakdown" sub={<><span className="web-only">Check a leg or parlay. Every point cites ESPN.</span><span className="native-only">Check a leg or slip. Every point cites ESPN.</span></>} />
       <Suspense fallback={<SkelRows n={3} label="Loading the slate" />}>
         <CheckClient />
       </Suspense>

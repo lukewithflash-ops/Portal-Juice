@@ -74,7 +74,7 @@ export default function AlertSettings() {
                   {k.label}
                   {k.vip ? <span className="ml-1.5 rounded bg-[color:var(--gold)] px-1 text-[9px] font-black text-black">VIP</span> : null}
                 </span>
-                <span className="block text-[10px] text-zinc-500">{k.hint}</span>
+                <span className="block text-[10px] text-zinc-500">{k.nativeHint ? <><span className="web-only">{k.hint}</span><span className="native-only">{k.nativeHint}</span></> : k.hint}</span>
                 {locked ? (
                   <a href="/vip" className="web-only mt-0.5 block text-[10px] font-bold text-[color:var(--gold)]">
                     Part of VIP →

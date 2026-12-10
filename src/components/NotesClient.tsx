@@ -1,4 +1,5 @@
 "use client";
+import { useIsNative } from "@/lib/useNative";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -7,10 +8,10 @@ import { NoteItem, useNotes } from "@/components/Notes";
 import { getPicks, getServerPicks, subscribe } from "@/lib/pickStore";
 import { filterNotes, linkedPicks, pickPlayer, type NoteKind } from "@/lib/notesCore";
 
-const KINDS: { id: NoteKind | "all"; label: string }[] = [
+const KINDS: { id: NoteKind | "all"; label: string; nativeLabel?: string }[] = [
   { id: "all", label: "All" },
   { id: "pick", label: "Picks" },
-  { id: "parlay", label: "Parlays" },
+  { id: "parlay", label: "Parlays", nativeLabel: "Slips" },
   { id: "live", label: "Live" },
 ];
 
@@ -35,6 +36,7 @@ export default function NotesClient() {
   };
 
   // Options come from the notes themselves.
+  const native = useIsNative();
   const opts = useMemo(() => {
     const players = new Set<string>();
     const leagues = new Set<string>();
@@ -48,10 +50,10 @@ export default function NotesClient() {
       }
       if (n.league) leagues.add(n.league);
       if (n.league && n.gameId) games.set(`${n.league}/${n.gameId}`, `${n.gameLabel ?? n.gameId}${n.date ? " · " + n.date : ""}`);
-      if (n.slipId) slips.set(n.slipId, `Parlay · ${n.pickIds?.length ?? "?"} legs${n.date ? " · " + n.date : ""}`);
+      if (n.slipId) slips.set(n.slipId, (native ? `Slip · ` : `Parlay · `) + `${n.pickIds?.length ?? "?"} legs${n.date ? " · " + n.date : ""}`);
     }
     return { players: [...players].sort(), leagues: [...leagues].sort(), games: [...games.entries()], slips: [...slips.entries()] };
-  }, [notes, picks]);
+  }, [notes, picks, native]);
 
   const shown = useMemo(() => filterNotes(notes, picks, { q, kind, player, matchup, league, slip, game }), [notes, picks, q, kind, player, matchup, league, slip, game]);
   const any = player || matchup || league || slip || game;
@@ -62,7 +64,7 @@ export default function NotesClient() {
       <div className="mt-2 flex gap-1 overflow-x-auto pb-1" role="group" aria-label="Note type">
         {KINDS.map((k) => (
           <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => setKind(k.id)} className={`shrink-0 rounded-full border px-3 py-1 text-[12px] font-bold ${kind === k.id ? "border-[color:var(--plus)] bg-[color:var(--plus)]/15 text-white" : "border-zinc-700/70 text-zinc-400"}`}>
-            {k.label}
+            {k.nativeLabel ? <><span className="web-only">{k.label}</span><span className="native-only">{k.nativeLabel}</span></> : k.label}
           </button>
         ))}
       </div>
@@ -70,7 +72,7 @@ export default function NotesClient() {
         <Select label="Player" value={player} onChange={(v) => setParam("player", v)} options={opts.players.map((p) => [p, p])} testid="notes-player" />
         <Select label="Game" value={game} onChange={(v) => setParam("game", v)} options={opts.games} />
         <Select label="League" value={league} onChange={(v) => setParam("league", v)} options={opts.leagues.map((l) => [l, l.toUpperCase()])} />
-        <Select label="Parlay" value={slip} onChange={(v) => setParam("slip", v)} options={opts.slips} />
+        <Select label={<><span className="web-only">Parlay</span><span className="native-only">Slip</span></>} value={slip} onChange={(v) => setParam("slip", v)} options={opts.slips} />
       </div>
       {matchup ? (
         <p className="mt-2 text-[12px] text-zinc-300">
@@ -93,7 +95,7 @@ export default function NotesClient() {
           {notes.length ? "No notes match." : "No notes yet. Add one from a pick in your "}
           {notes.length ? null : (
             <>
-              <Link href="/lines/portfolio" className="font-bold text-[color:var(--gold)]">Log</Link>, a parlay, or a live game.
+              <Link href="/lines/portfolio" className="font-bold text-[color:var(--gold)]">Log</Link><span className="web-only">, a parlay</span><span className="native-only">, a slip</span>, or a live game.
             </>
           )}
         </p>
@@ -102,7 +104,7 @@ export default function NotesClient() {
   );
 }
 
-function Select({ label, value, onChange, options, testid }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; testid?: string }) {
+function Select({ label, value, onChange, options, testid }: { label: React.ReactNode; value: string; onChange: (v: string) => void; options: [string, string][]; testid?: string }) {
   return (
     <label className="block">
       <span className="mb-0.5 block text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{label}</span>

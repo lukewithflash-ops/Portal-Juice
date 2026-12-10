@@ -8,7 +8,7 @@ import { usePrefs } from "@/components/Prefs";
 import { TeamPicker } from "@/components/SiteHeader";
 import BookSyncSection from "@/components/BookSyncSection";
 
-type Row = { href: string; label: string; sub: string; web?: boolean };
+type Row = { href: string; label: string; sub: import("react").ReactNode; web?: boolean };
 const GROUPS: { title: string; rows: Row[] }[] = [
   {
     title: "VIP",
@@ -40,7 +40,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
     rows: [
       { href: "/support", label: "Support", sub: "Contact and answers" },
       { href: "/privacy", label: "Privacy Policy", sub: "What we collect and how to delete it" },
-      { href: "/terms", label: "Terms of Use", sub: "Information only. No wagering." },
+      { href: "/terms", label: "Terms of Use", sub: <><span className="web-only">Information only. No wagering.</span><span className="native-only">Information only.</span></> },
     ],
   },
 ];

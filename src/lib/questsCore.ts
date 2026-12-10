@@ -1,9 +1,9 @@
 /** Daily streak quests. Pure: which 3 quests today, progress, badges and emote unlocks. */
 
 export type QuestId = "log" | "note" | "watch" | "breakdown" | "parlay" | "props" | "live" | "react";
-export const QUESTS: Record<QuestId, { label: string; hint: string; href: string }> = {
+export const QUESTS: Record<QuestId, { label: string; hint: string; nativeHint?: string; href: string }> = {
   log: { label: "Log a pick", hint: "Any pick, any league.", href: "/lines/portfolio" },
-  note: { label: "Write a note", hint: "On a pick, a parlay, or a live game.", href: "/notes" },
+  note: { label: "Write a note", hint: "On a pick, a parlay, or a live game.", nativeHint: "On a pick, a slip, or a live game.", href: "/notes" },
   watch: { label: "Watch a live game 5 min", hint: "Keep a live game page open for five minutes.", href: "/games" },
   breakdown: { label: "Check a breakdown", hint: "Run any slip through Breakdown.", href: "/check" },
   parlay: { label: "Log a parlay", hint: "Two or more legs on one slip.", href: "/lines/portfolio" },

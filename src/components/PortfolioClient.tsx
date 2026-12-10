@@ -1,4 +1,5 @@
 "use client";
+import { useIsNative } from "@/lib/useNative";
 
 import { dnbHeadsUp } from "@/lib/dnbStore";
 import { useMemo, useState, useSyncExternalStore } from "react";
@@ -42,6 +43,7 @@ function todayLocal() {
 }
 
 export default function PortfolioClient() {
+  const native = useIsNative();
   const picks = useSyncExternalStore(subscribe, getPicks, getServerPicks);
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,8 +93,8 @@ export default function PortfolioClient() {
     const status = String(f.get("status")) as PickStatus;
     if (!subject) return setError("Add the player or side.");
     if (!Number.isFinite(line)) return setError("Line must be a number.");
-    if (!validOdds(odds)) return setError("Odds are American: -110, +150…");
-    if (!book) return setError("Which book holds it?");
+    if (!native && !validOdds(odds)) return setError("Odds are American: -110, +150…");
+    if (!native && !book) return setError("Which book holds it?");
     if (!date) return setError("Add the date.");
     if (!(await dnbHeadsUp([{ subject }]))) return;
     addPick({
@@ -100,9 +102,9 @@ export default function PortfolioClient() {
       sport,
       subject,
       line,
-      odds: Math.round(odds),
+      odds: validOdds(odds) ? Math.round(odds) : -110,
       stake: Number.isFinite(stake) && stake > 0 ? stake : 0,
-      book,
+      book: book || "Log",
       date,
       status,
       createdAt: new Date().toISOString(),
@@ -155,20 +157,22 @@ export default function PortfolioClient() {
           <Field label="Line">
             <input name="line" className="field" inputMode="decimal" type="number" step="0.5" placeholder="83.5" />
           </Field>
-          <Field label="Odds">
+          <div className="web-only contents"><Field label="Odds">
             <input name="odds" className="field" inputMode="numeric" type="number" step="1" placeholder="-110" />
           </Field>
+          </div>
           <Field label="Stake (optional, this device only)">
             <input name="stake" className="field" inputMode="decimal" type="number" step="0.01" min="0" placeholder="Optional" />
           </Field>
-          <Field label="Book">
+          <div className="web-only contents"><Field label="Book">
             <input name="book" className="field" list="books" placeholder="DraftKings" autoComplete="off" />
-            <datalist id="books">
+            {native ? null : <datalist id="books">
               {BOOKS.map((b) => (
                 <option key={b} value={b} />
               ))}
-            </datalist>
+            </datalist>}
           </Field>
+          </div>
           <Field label="Date">
             <input name="date" className="field" type="date" defaultValue={todayLocal()} />
           </Field>

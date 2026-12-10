@@ -10,12 +10,12 @@ import { freshSubs } from "@/lib/lineup";
 
 export type AlertKind = "tile" | "score" | "lead" | "big" | "close" | "almost" | "redzone" | "cleared" | "final" | "player" | "sub" | "sweat" | "vipdrop" | "linemove" | "picklive" | "graded";
 
-export const ALERT_KINDS: { kind: AlertKind; label: string; hint: string; vip?: true }[] = [
+export const ALERT_KINDS: { kind: AlertKind; label: string; hint: string; nativeHint?: string; vip?: true }[] = [
   { kind: "tile", label: "Live game on lock screen", hint: "One quiet notification per game you follow that updates in place: score, clock, your props. Buzzes only for big moments." },
   { kind: "cleared", label: "Prop cleared", hint: "A logged leg hits its line." },
   { kind: "picklive", label: "Your pick is live", hint: "A game with one of your logged picks starts. Once per game." },
   { kind: "graded", label: "Pick graded", hint: "Win or loss the moment the final lands, for every logged pick." },
-  { kind: "sweat", label: "Last leg alive", hint: "Every other leg of a parlay hit and one is still live. Once per parlay; opens Sweat mode." },
+  { kind: "sweat", label: "Last leg alive", hint: "Every other leg of a parlay hit and one is still live. Once per parlay; opens Sweat mode.", nativeHint: "Every other leg of a slip hit and one is still live. Once per slip; opens Sweat mode." },
   { kind: "player", label: "Your player", hint: "A player on your slips moves toward the line. At most one per player every 5 minutes." },
   { kind: "sub", label: "Your player subbed out", hint: "A player on your picks goes to the bench or is subbed off." },
   { kind: "almost", label: "Almost there", hint: "Late in the game (4th quarter, final period, 8th inning on), a logged leg is one stat from its line." },

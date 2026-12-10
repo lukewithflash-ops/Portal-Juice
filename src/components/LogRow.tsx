@@ -66,12 +66,12 @@ export default function LogRow({
           <div className="truncate text-[11px] text-zinc-500">
             {pick.market ? `${pick.market} · ` : ""}
             {side}
-            {look?.sub ? ` · ${look.sub}` : ""} · {pick.book} · {shortDate(pick.date)}
+            {look?.sub ? ` · ${look.sub}` : ""}<span className="web-only"> · {pick.book}</span> · {shortDate(pick.date)}
           </div>
           {!open ? <NoteSnippet pick={pick} /> : null}
         </div>
         <div className="flex-none text-right">
-          <div className="tabular text-base font-black text-[color:var(--flat)]">{pick.odds > 0 ? `+${pick.odds}` : pick.odds}</div>
+          <div className="web-only tabular text-base font-black text-[color:var(--flat)]">{pick.odds > 0 ? `+${pick.odds}` : pick.odds}</div>
           <div className="text-[10px] font-black uppercase tracking-wider" style={{ color }}>
             {live && leg ? (leg.status === "cleared" ? "Hit!" : leg.status === "behind" ? "Behind" : "Live") : WORD[pick.status]}
           </div>

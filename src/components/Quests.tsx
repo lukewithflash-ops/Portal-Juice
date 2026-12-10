@@ -103,7 +103,7 @@ export default function QuestsPage() {
                 <span className={"quest-check " + (on ? "quest-check-on" : "")} aria-hidden>{on ? "✓" : ""}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-black text-white">{QUESTS[q].label}</span>
-                  <span className="block text-[11px] text-zinc-400">{QUESTS[q].hint}</span>
+                  <span className="block text-[11px] text-zinc-400">{QUESTS[q].nativeHint ? <><span className="web-only">{QUESTS[q].hint}</span><span className="native-only">{QUESTS[q].nativeHint}</span></> : QUESTS[q].hint}</span>
                 </span>
                 {!on ? (
                   <Link href={QUESTS[q].href} className="rounded-lg border border-purple-400/50 px-2 py-1 text-[11px] font-black text-purple-100">

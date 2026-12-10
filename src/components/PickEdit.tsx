@@ -131,10 +131,10 @@ export function PickActions({ picks, small = false }: { picks: Pick[]; small?: b
   return (
     <span className="inline-flex items-center gap-2" data-testid={parlay ? "parlay-actions" : "pick-actions"} onClick={(e) => e.stopPropagation()}>
       <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setEdit(true); }} className={cls + (small ? " text-purple-200" : " border-purple-400/50 text-purple-100")} data-testid={`edit-${word}`}>
-        Edit{parlay ? " parlay" : ""}
+        Edit{parlay ? <> <span className="web-only">parlay</span><span className="native-only">slip</span></> : ""}
       </button>
       <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setDel(true); }} className={cls + (small ? " text-red-300" : " border-red-500/50 text-red-300")} data-testid={`delete-${word}`}>
-        Delete{parlay ? " parlay" : ""}
+        Delete{parlay ? <> <span className="web-only">parlay</span><span className="native-only">slip</span></> : ""}
       </button>
       <SharePosition picks={picks} small={small} />
       {del ? (
@@ -297,7 +297,7 @@ function EditDialog({ picks, onClose }: { picks: Pick[]; onClose: () => void }) 
     <div className="fixed inset-0 z-[1000] flex items-stretch justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4" data-layer="" style={{ position: "fixed", inset: 0, zIndex: 1000 }} onClick={onClose} data-testid="edit-sheet">
       <div role="dialog" aria-modal="true" aria-label="Edit" className="reset-dialog h-full w-full max-w-lg overflow-y-auto overscroll-contain p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[92vh] sm:rounded-2xl" onClick={(e) => e.stopPropagation()} data-testid="edit-dialog">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-black text-white">{rows.length > 1 ? `Edit parlay · ${rows.length} legs` : "Edit pick"}</h2>
+          <h2 className="font-display text-lg font-black text-white">{rows.length > 1 ? <>Edit <span className="web-only">parlay</span><span className="native-only">slip</span> · {rows.length} legs</> : "Edit pick"}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="text-zinc-400">✕</button>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -346,7 +346,7 @@ function EditDialog({ picks, onClose }: { picks: Pick[]; onClose: () => void }) 
         </button>
         {rows.length > 1 ? (
           <label className="mt-2 block text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-500">
-            Parlay note
+            <span className="web-only">Parlay note</span><span className="native-only">Slip note</span>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={600} className="field mt-0.5 w-full text-[13px] normal-case tracking-normal" data-testid="edit-note" />
           </label>
         ) : null}
