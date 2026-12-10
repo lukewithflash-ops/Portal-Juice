@@ -51,7 +51,7 @@ export function dnbHeadsUp(legs: LegLike[]): Promise<boolean> {
     wrap.dataset.testid = "dnb-headsup";
     wrap.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,0,15,.6);padding:16px 16px calc(24px + env(safe-area-inset-bottom))";
     wrap.innerHTML = `<div style="width:100%;max-width:360px;border-radius:20px;padding:16px;background:linear-gradient(160deg,#1a0633,#07101f);border:1px solid rgba(251,191,36,.55);box-shadow:0 0 22px rgba(251,191,36,.25);color:#fff;font-family:inherit">
-<p style="font-size:11px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#fcd34d;margin:0 0 6px">Heads-up · Do Not Bet list</p><ul data-l style="list-style:none;margin:0 0 12px;padding:0;font-size:14px"></ul>
+<p style="font-size:11px;font-weight:900;letter-spacing:.18em;text-transform:uppercase;color:#fcd34d;margin:0 0 6px">Heads-up · <span class="web-only">Do Not Bet list</span><span class="native-only">Cold spots list</span></p><ul data-l style="list-style:none;margin:0 0 12px;padding:0;font-size:14px"></ul>
 <div style="display:flex;gap:10px"><button data-a="skip" style="flex:1;border-radius:12px;padding:10px;font-weight:800;background:transparent;color:#d4d4d8;border:1px solid rgba(255,255,255,.2)">Skip</button><button data-a="go" style="flex:1;border-radius:12px;padding:10px;font-weight:800;background:#a855f7;color:#fff;border:0">Log anyway</button></div></div>`;
     const ul = wrap.querySelector("[data-l]") as HTMLElement;
     for (const { e, rec } of found.slice(0, 4)) {

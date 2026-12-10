@@ -42,9 +42,9 @@ export function DoNotBetPanel({ id = "dnb" }: { id?: string }) {
   const [note, setNote] = useState("");
   const [open, setOpen] = useState(false);
   return (
-    <section id={id} className="panel mt-4 rounded-2xl p-4" data-testid="dnb-panel" aria-label="Do Not Bet list">
+    <section id={id} className="panel mt-4 rounded-2xl p-4" data-testid="dnb-panel" aria-labelledby="dnb-heading">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-200/80">⛔ <span className="web-only">Do Not Bet</span><span className="native-only">Cold spots</span></h2>
+        <h2 id="dnb-heading" className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-200/80">⛔ <span className="web-only">Do Not Bet</span><span className="native-only">Cold spots</span></h2>
         <span className="text-[10px] text-zinc-500">From your graded Log</span>
       </div>
       {list.length ? (
