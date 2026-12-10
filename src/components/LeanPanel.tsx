@@ -29,7 +29,7 @@ export default async function LeanPanel({ league, id }: { league: string; id: st
           <p className="big-num mt-1 text-2xl font-black text-[color:var(--flat)]">
             {lean.report.title}
             {lean.report.odds != null ? (
-              <span className="ml-2 text-base text-zinc-400 tabular">
+              <span className="web-only ml-2 text-base text-zinc-400 tabular">
                 at {lean.report.odds > 0 ? `+${lean.report.odds}` : lean.report.odds} · {g?.odds?.provider ?? ""}
               </span>
             ) : null}

@@ -1,5 +1,6 @@
 import type { Breakdown } from "@/lib/gameBreakdownCore";
 import { ptTime } from "@/lib/time";
+import { isNativeRequest } from "@/lib/nativeServer";
 
 const KIND: Record<string, string> = { moneyline: "Moneyline", spread: "Spread", total: "Total" };
 const when = (iso: string) => ptTime(iso);
@@ -26,7 +27,10 @@ function H({ children, right }: { children: React.ReactNode; right?: React.React
 }
 
 /** Per-game breakdown: what the data says, money vs bets, line moves, weather, injuries. Server-rendered from real feeds only. */
-export default function GameBreakdown({ b }: { b: Breakdown }) {
+export default async function GameBreakdown({ b }: { b: Breakdown }) {
+  const native = await isNativeRequest();
+  // iOS app: drop the money-vs-bets and moneyline-price reads from the summary. Web unchanged.
+  const verdict = native ? b.verdict.filter((v) => !/^Money backing|shortened:|lengthened:|drifted:/i.test(v)) : b.verdict;
   const [away, home] = b.label.split(" @ ");
   return (
     <section className="foil-tile mt-4 p-4" aria-label="Game breakdown" data-testid="game-breakdown">
@@ -38,14 +42,14 @@ export default function GameBreakdown({ b }: { b: Breakdown }) {
       <div className="mt-2 rounded-xl bg-white/5 p-3" data-testid="bd-verdict">
         <p className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-400">What the data says</p>
         <ul className="mt-1 space-y-1.5 text-[14px] leading-snug text-zinc-100">
-          {b.verdict.map((v, i) => (
+          {(verdict.length ? verdict : ["Weather, injuries and recent form for this game are below."]).map((v, i) => (
             <li key={i} className="flex gap-2"><span className="font-black text-[color:var(--gold)]" aria-hidden>›</span><span>{v}</span></li>
           ))}
         </ul>
       </div>
 
       {b.splits.length ? (
-        <div className="mt-4" data-testid="bd-splits">
+        <div className="web-only mt-4" data-testid="bd-splits">
           <H right={b.splitsAt ? `DraftKings Network · ${when(b.splitsAt)}` : "DraftKings Network"}>Money vs bets</H>
           <div className="space-y-2.5">
             {b.splits.map((m) => (
@@ -71,7 +75,7 @@ export default function GameBreakdown({ b }: { b: Breakdown }) {
       ) : null}
 
       {b.moves.length ? (
-        <div className="mt-4" data-testid="bd-moves">
+        <div className="web-only mt-4" data-testid="bd-moves">
           <H right="Open → now · ESPN / DraftKings">Line movement</H>
           <ul className="divide-y divide-white/5 text-[13px]">
             {b.moves.map((m) => (

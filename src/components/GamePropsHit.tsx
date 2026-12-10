@@ -53,7 +53,7 @@ export default function GamePropsHit({ league, gameId, initial, initialProvider 
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-[10px] text-zinc-600">Chips: over in last 10 (ESPN game logs). Lines: {provider ?? "ESPN"}.</p>
+      <p className="mt-1 text-[10px] text-zinc-600">Chips: over in last 10 (ESPN game logs). <span className="web-only">Lines: {provider ?? "ESPN"}.</span><span className="native-only">Lines: ESPN.</span></p>
     </div>
   );
 }

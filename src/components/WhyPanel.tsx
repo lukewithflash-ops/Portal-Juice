@@ -56,6 +56,7 @@ export default function WhyPanel({ league, id }: { league: string; id: string })
         <p className="mt-1 text-[13px] text-zinc-400">No one listed Out, Doubtful or Questionable on ESPN.</p>
       )}
 
+      <div className="web-only">
       <H>Line move{w.provider ? ` · ${w.provider}` : ""}</H>
       <p className="mt-1 text-[13px] text-zinc-200">{moves.length ? moves.join(" · ") : "No move since open."}</p>
       {!w.locked && w.splits?.some((s) => s.trend) ? (
@@ -94,6 +95,7 @@ export default function WhyPanel({ league, id }: { league: string; id: string })
       ) : (
         <p className="mt-1 text-[13px] text-zinc-400">DraftKings hasn’t posted splits for this game yet.</p>
       )}
+      </div>
 
       <H>Recent trends</H>
       {w.locked ? (
@@ -126,7 +128,7 @@ export default function WhyPanel({ league, id }: { league: string; id: string })
           </tbody>
         </table>
       ) : (
-        <p className="mt-1 text-[13px] text-zinc-400">No season results with DraftKings lines for these teams yet.</p>
+        <p className="mt-1 text-[13px] text-zinc-400"><span className="web-only">No season results with DraftKings lines for these teams yet.</span><span className="native-only">No season results for these teams yet.</span></p>
       )}
 
       <H>Portal record in similar spots</H>

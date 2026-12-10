@@ -37,9 +37,9 @@ function GameCard({ row, league }: { row: SheetRow; league: string }) {
       </div>
 
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px] tabular sm:grid-cols-3">
-        <div><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Spread</dt><dd className="font-bold text-white">{row.spread}</dd><dd className="text-[11px] text-zinc-500">{row.spreadMove}</dd></div>
-        <div><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Total</dt><dd className="font-bold text-white">{row.total}</dd><dd className="text-[11px] text-zinc-500">{row.totalMove}</dd></div>
-        <div><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Moneyline</dt><dd className="font-bold text-white">{row.away.abbr} {row.awayMl} / {row.home.abbr} {row.homeMl}</dd><dd className="text-[11px] text-zinc-500">No-vig {row.noVigAway} / {row.noVigHome}</dd></div>
+        <div className="web-only"><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Spread</dt><dd className="font-bold text-white">{row.spread}</dd><dd className="text-[11px] text-zinc-500">{row.spreadMove}</dd></div>
+        <div className="web-only"><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Total</dt><dd className="font-bold text-white">{row.total}</dd><dd className="text-[11px] text-zinc-500">{row.totalMove}</dd></div>
+        <div><dt className="text-[10px] uppercase tracking-wider text-zinc-500"><span className="web-only">Moneyline</span><span className="native-only">Win chance</span></dt><dd className="web-only font-bold text-white">{row.away.abbr} {row.awayMl} / {row.home.abbr} {row.homeMl}</dd><dd className="text-[11px] text-zinc-500"><span className="web-only">No-vig </span>{row.noVigAway} / {row.noVigHome}</dd></div>
         <div><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Last 5</dt><dd className="font-bold text-white">{row.away.form} / {row.home.form}</dd></div>
         <div><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Home / road</dt><dd className="text-zinc-200">{row.away.abbr} {row.away.roadSplit} away · {row.home.abbr} {row.home.homeSplit} home</dd></div>
         <div><dt className="text-[10px] uppercase tracking-wider text-zinc-500">Rest</dt><dd className="text-zinc-200">{row.away.rest} / {row.home.rest}</dd></div>

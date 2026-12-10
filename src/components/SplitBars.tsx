@@ -76,7 +76,7 @@ function Market({ m }: { m: PublicSplitMarket }) {
 export default function SplitBars({ split }: { split: PublicSplit | null | undefined }) {
   if (!split?.markets.length) return null;
   return (
-    <div className="relative z-10 mt-2.5 space-y-1.5" data-testid="split-bars" aria-label="Public money versus bets">
+    <div className="web-only relative z-10 mt-2.5 space-y-1.5" data-testid="split-bars" aria-label="Public money versus bets">
       <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Money vs bets · DraftKings</p>
       {split.markets.map((m) => (
         <Market key={m.kind} m={m} />

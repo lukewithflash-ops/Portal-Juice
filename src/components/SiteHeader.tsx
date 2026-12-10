@@ -117,7 +117,7 @@ export default function SiteHeader() {
             <Bell />
             <button
               type="button"
-              className="hdr-odds shrink-0 rounded-lg border border-white/10 px-1.5 py-1 text-[11px] font-bold text-zinc-200 sm:px-2"
+              className="hdr-odds web-only shrink-0 rounded-lg border border-white/10 px-1.5 py-1 text-[11px] font-bold text-zinc-200 sm:px-2"
               aria-pressed={odds === "pct"}
               aria-label={odds === "pct" ? (native ? "Implied chance. Tap for price format." : "Implied chance. Tap for American odds.") : (native ? "Price format. Tap for implied chance." : "American odds. Tap for implied chance.")}
               title={IMPLIED_TIP}

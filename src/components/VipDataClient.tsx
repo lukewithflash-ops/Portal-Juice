@@ -126,7 +126,7 @@ export default function VipDataClient({ initialLeague = "nfl" }: { initialLeague
           <div className="flex items-center gap-2">
             <div className="no-scrollbar flex min-w-0 gap-2 overflow-x-auto">
             {(["today", "money", "leaders", "teams"] as const).map((t) => (
-              <Pill key={t} on={tab === t} onClick={() => setTab(t)}>{t === "today" ? "Today" : t === "money" ? "Public money" : t === "leaders" ? "Trend leaders" : "Teams"}</Pill>
+              <span key={t} className={t === "money" ? "web-only contents" : "contents"}><Pill on={tab === t} onClick={() => setTab(t)}><span>{t === "today" ? "Today" : t === "money" ? "Public money" : t === "leaders" ? "Trend leaders" : "Teams"}</span></Pill></span>
             ))}
             </div>
             {d.seasons.length > 1 ? (
@@ -279,7 +279,7 @@ function Today({ d, lg, season, h }: { d: { games: Matchup[]; splitsAt: string |
               ))}
             </div>
             {g.splits ? (
-              <div className="mt-3 rounded-xl bg-black/25 p-2">
+              <div className="web-only mt-3 rounded-xl bg-black/25 p-2">
                 <div className="mb-1 text-[11px] font-black uppercase tracking-wider text-zinc-400">Money lean · DraftKings public splits</div>
                 <SplitBars ev={g.splits} />
               </div>
@@ -287,7 +287,7 @@ function Today({ d, lg, season, h }: { d: { games: Matchup[]; splitsAt: string |
           </section>
         );
       })}
-      <p className="px-1 text-[11px] text-zinc-500">
+      <p className="web-only px-1 text-[11px] text-zinc-500">
         Lines: DraftKings via ESPN, checked {pt(d.games[0]?.lineAt ?? null)}. Money lean: <a href={h.sources.splits.url} target="_blank" rel="noreferrer" className="underline">{h.sources.splits.label}</a>{d.splitsAt ? `, pulled ${pt(d.splitsAt)}` : ", not available right now"}.
       </p>
     </div>

@@ -113,7 +113,7 @@ export default async function GamePage({ params }: { params: Promise<Params> }) 
         };
         if (!m && !pr) return null;
         return (
-          <div className="mb-4 max-w-xl">
+          <div className="web-only mb-4 max-w-xl">
             <LineMovePanel
               g={{
                 league, id, day: game.start ? sportsDate(new Date(game.start)) : sportsDate(), state: game.state,

@@ -337,7 +337,7 @@ function NativeJoin({ d, onDone }: { d: Data; onDone: () => void }) {
         <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">What’s included</p>
         <ul className="mt-1 space-y-1 text-[13px] text-zinc-200">
           <li>Daily VIP picks when the numbers clear the bar, plus the public record</li>
-          <li>Bettor’s Cheat Sheet and side-by-side matchup compares</li>
+          <li><span className="web-only">Bettor’s Cheat Sheet</span><span className="native-only">Cheat Sheet</span> and side-by-side matchup compares</li>
           <li>Full prop heat map, line-move alerts, unlimited Ask Portal AI and deeper breakdowns</li>
         </ul>
       </div>
@@ -475,7 +475,7 @@ export default function VipClient() {
       <Link href="/vip/sheet" data-testid="vip-sheet-link" className="flex items-center gap-3 rounded-2xl border border-[color:var(--gold)]/40 bg-gradient-to-r from-[color:var(--gold)]/15 to-transparent p-4">
         <span className="text-2xl">📋</span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-black text-white">Bettor’s Cheat Sheet</span>
+          <span className="block text-[15px] font-black text-white"><span className="web-only">Bettor’s Cheat Sheet</span><span className="native-only">Cheat Sheet</span></span>
           <span className="block text-[12px] text-zinc-400">Every game on the slate: lines, form, defense ranks and key-player matchups</span>
         </span>
         <span className="text-[color:var(--gold)]">→</span>
@@ -491,7 +491,7 @@ export default function VipClient() {
                   {i}
                 </span>
                 <span>
-                  <span className="block text-[15px] font-bold text-white">{t}</span>
+                  <span className="block text-[15px] font-bold text-white">{t === "Bettor's Cheat Sheet" ? <><span className="web-only">{t}</span><span className="native-only">Cheat Sheet</span></> : t}</span>
                   <span className="block text-[13px] text-zinc-500">{s}</span>
                 </span>
               </li>

@@ -15,14 +15,16 @@ import { statFromMarket, statLabel } from "@/lib/breakdown";
 function Fold({
   title,
   open = false,
+  className = "",
   children,
 }: {
   title: string;
   open?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <details className="fold foil-tile mt-3" open={open}>
+    <details className={"fold foil-tile mt-3 " + className} open={open}>
       <summary className="cursor-pointer px-4 py-3 text-xs font-bold uppercase tracking-[0.18em] text-purple-200/80">
         {title}
       </summary>
@@ -51,7 +53,7 @@ function PropGroups({ props, provider, total, league, gameId }: { props: Hydrate
   return (
     <div className="space-y-3">
       <p className="text-[11px] text-zinc-500">
-        {provider ? `${provider}. ` : ""}
+        {provider ? <span className="web-only">{`${provider}. `}</span> : ""}
         Showing {props.length}
         {total > props.length ? ` of ${total}` : ""} main lines ESPN returned. Tap a name for the player file, a row for hit rates.
       </p>
@@ -81,7 +83,7 @@ export default function GameDetailView({ bundle }: { bundle: DetailBundle }) {
   const awayAbbr = game.away.abbr;
   return (
     <div>
-      <Fold title="Price" open>
+      <Fold title="Price" open className="web-only">
         {move ? (
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{move.provider}</p>
@@ -150,6 +152,12 @@ export default function GameDetailView({ bundle }: { bundle: DetailBundle }) {
           </p>
         ) : null}
       </Fold>
+
+      {detail.projection ? (
+        <p className="native-only foil-tile mt-3 p-4 text-[12px] text-zinc-400">
+          ESPN matchup projection: {awayAbbr} {detail.projection.away}% · {homeAbbr} {detail.projection.home}%. Their number, not ours.
+        </p>
+      ) : null}
 
       <Homework bundle={bundle} />
 
@@ -363,7 +371,7 @@ function Homework({ bundle }: { bundle: DetailBundle }) {
           </table>
           <p className="mt-2 text-[13px] text-zinc-200">{edge.text}</p>
           <p className="mt-1 text-[10px] text-zinc-500">
-            Model = ESPN&apos;s matchup projection, not Portal&apos;s. Market = {move?.provider ?? "posted"} moneyline with the {edge.hold}% hold removed. A gap is a reason to dig, not a guarantee.
+            Model = ESPN&apos;s matchup projection, not Portal&apos;s. <span className="web-only">Market = {move?.provider ?? "posted"} moneyline with the {edge.hold}% hold removed.</span><span className="native-only">Market = the posted moneyline with the {edge.hold}% hold removed.</span> A gap is a reason to dig, not a guarantee.
           </p>
         </div>
       ) : null}

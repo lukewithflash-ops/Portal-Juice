@@ -1,6 +1,6 @@
 /** Five sections. Every older route still lives under one of them (nothing removed); sub-tabs sit inside. */
 export type SectionId = "home" | "live" | "log" | "squads" | "more";
-export type SubTab = { href: string; label: string; exact?: boolean };
+export type SubTab = { href: string; label: string; exact?: boolean; webOnly?: boolean };
 export type Section = { id: SectionId; label: string; href: string; subs: SubTab[]; owns: string[] };
 
 export const SECTIONS: Section[] = [
@@ -9,14 +9,14 @@ export const SECTIONS: Section[] = [
     label: "Home",
     href: "/lines",
     subs: [
-      { href: "/lines", label: "Lines", exact: true },
+      { href: "/lines", label: "Lines", exact: true, webOnly: true },
       { href: "/breakdown", label: "Slate" },
       { href: "/vip", label: "💎 VIP" },
       { href: "/record", label: "Record" },
       { href: "/vip/sheet", label: "Sheet" },
       { href: "/games", label: "Games" },
-      { href: "/props", label: "Props" },
-      { href: "/best", label: "Best" },
+      { href: "/props", label: "Props", webOnly: true },
+      { href: "/best", label: "Best", webOnly: true },
       { href: "/trends", label: "Trends" },
       { href: "/milestones", label: "Streaks" },
       { href: "/news", label: "News" },

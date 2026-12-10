@@ -1,4 +1,5 @@
 "use client";
+import { useIsNative } from "@/lib/useNative";
 import { useMemo, useState } from "react";
 import { PARLAY_NOTE, analyzeParlay, fmtPct, fmtX, oneIn, type LegInput, type LegMode } from "@/lib/parlayBreakdown";
 
@@ -10,6 +11,7 @@ const inputCls = "w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 
 const money = (n: number) => `${n < 0 ? "-" : "+"}$${Math.abs(n).toFixed(2)}`;
 
 export default function ParlayBreakdownClient() {
+  const native = useIsNative();
   const [legs, setLegs] = useState<LegInput[]>(() => [blank(), blank(), blank()]);
   const [quote, setQuote] = useState("");
   const [stake, setStake] = useState("");
@@ -26,7 +28,7 @@ export default function ParlayBreakdownClient() {
     <div className="mx-auto max-w-xl space-y-4" data-testid="parlay-breakdown">
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
         <h2 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500">Legs</h2>
-        <p className="mt-1 text-[12px] leading-4 text-zinc-500"><span className="web-only">Each leg is American odds or a win % (a Polymarket price works). Add the game if two legs share one.</span><span className="native-only">Each leg is a win % or a price. Add the game if two legs share one.</span></p>
+        <p className="mt-1 text-[12px] leading-4 text-zinc-500"><span className="web-only">Each leg is American odds or a win % (a Polymarket price works). Add the game if two legs share one.</span><span className="native-only">Each leg is a win %. Add the game if two legs share one.</span></p>
         <ul className="mt-3 space-y-3">
           {legs.map((l, i) => {
             const read = probMap.get(l.id);
@@ -59,7 +61,7 @@ export default function ParlayBreakdownClient() {
                         type="button"
                         aria-pressed={l.mode === m}
                         onClick={() => set(l.id, { mode: m, value: "" })}
-                        className={"px-3 py-2 " + (l.mode === m ? "bg-[color:var(--gold)] text-black" : "text-zinc-300")}
+                        className={(m === "odds" ? "web-only " : "") + "px-3 py-2 " + (l.mode === m ? "bg-[color:var(--gold)] text-black" : "text-zinc-300")}
                       >
                         {m === "pct" ? "Win %" : "Odds"}
                       </button>
@@ -83,7 +85,7 @@ export default function ParlayBreakdownClient() {
                 {read ? (
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-2 pl-7 text-[12px] text-zinc-400">
                     <span className="tabular">{fmtPct(read.p)} · {oneIn(read.p)}</span>
-                    {l.mode === "odds" ? <span className="text-zinc-500">from the price, hold included</span> : null}
+                    {!native && l.mode === "odds" ? <span className="text-zinc-500">from the price, hold included</span> : null}
                     {weakest ? <span data-testid="parlay-weakest" className="rounded-full bg-[color:var(--minus)] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">Weakest leg</span> : null}
                     {corrIds.has(l.id) ? <span className="rounded-full border border-[color:var(--gold)]/60 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[color:var(--gold)]">Same game</span> : null}
                   </p>

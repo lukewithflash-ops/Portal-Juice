@@ -23,7 +23,7 @@ export default function SectionTabs() {
         {s.subs.map((t) => {
           const on = tap && tap.from === path ? tap.href === t.href : subActive(path, t);
           return (
-            <Link key={t.href} href={t.href} role="tab" aria-selected={on} aria-current={on ? "page" : undefined} className={"seg " + (on ? "seg-on" : "")} onClick={() => setTap({ href: t.href, from: path })}>
+            <Link key={t.href} href={t.href} role="tab" aria-selected={on} aria-current={on ? "page" : undefined} className={"seg " + (on ? "seg-on" : "") + (t.webOnly ? " web-only" : "")} onClick={() => setTap({ href: t.href, from: path })}>
               {t.label}
             </Link>
           );

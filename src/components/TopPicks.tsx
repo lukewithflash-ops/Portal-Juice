@@ -63,7 +63,7 @@ export default function TopPicks({
                       <span className={`truncate font-bold text-[color:var(--flat)] ${compact ? "text-[13px]" : "text-sm"}`}>{p.title}</span>
                       {p.implied != null ? (
                         <span className="tabular flex-none text-[11px] text-zinc-400">
-                          {p.odds != null ? `${p.odds > 0 ? "+" : ""}${p.odds} · ` : ""}
+                          {p.odds != null ? <span className="web-only">{`${p.odds > 0 ? "+" : ""}${p.odds} · `}</span> : ""}
                           {Math.round(p.implied * 100)}%
                         </span>
                       ) : null}

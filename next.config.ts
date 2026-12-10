@@ -38,7 +38,13 @@ const nextConfig: NextConfig = {
       ["/team", "/more"],
       ["/rich", "/cappers/richofftheball"],
     ];
+    // iOS app shell only (UA "PortalJuiceApp" or pj_native=1 cookie): the app opens on scores, not the lines board. Web unchanged.
+    const nativeHome = ["/", "/home", "/lines"].flatMap((source) => [
+      { source, has: [{ type: "header" as const, key: "user-agent", value: ".*PortalJuiceApp.*" }], destination: "/games", permanent: false },
+      { source, has: [{ type: "cookie" as const, key: "pj_native", value: "1" }], destination: "/games", permanent: false },
+    ]);
     return [
+      ...nativeHome,
       { source: "/", destination: "/lines", permanent: false },
       ...alias.map(([source, destination]) => ({ source, destination, permanent: false })),
     ];

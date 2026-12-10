@@ -45,7 +45,7 @@ function BreakdownTable({ title, rows }: { title: string; rows: OfficialBoard["b
         <tbody>
           {rows.map((r) => (
             <tr key={r.key} className="border-t border-white/10">
-              <td className="py-1.5 font-bold text-white">{r.label}</td>
+              <td className="py-1.5 font-bold text-white"><span className="web-only">{r.label}</span><span className="native-only">{r.label.replace("Bettor's Choice", "Portal Picks").replace("Bettor’s Choice", "Portal Picks")}</span></td>
               <td className="py-1.5 tabular text-zinc-200">{formatRecord(r.tally)}</td>
               <td className="web-only py-1.5 tabular font-bold text-zinc-200">{r.tally.counted ? formatUnits(r.tally.units) : "—"}</td>
             </tr>
@@ -63,12 +63,12 @@ function PickRow({ row }: { row: OfficialRow }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[11px] text-zinc-500">
-              {dayLabel(row.date)} · {row.sport} · {row.kindLabel}
+              {dayLabel(row.date)} · {row.sport} · <span className="web-only">{row.kindLabel}</span><span className="native-only">{row.kindLabel.replace("Bettor's Choice", "Portal Picks").replace("Bettor’s Choice", "Portal Picks")}</span>
             </div>
             <div className="text-[13px] text-zinc-400">{row.matchup}</div>
             <div className="text-base font-black text-[color:var(--flat)]">
               {row.pick}
-              {row.oddsText !== "—" ? <span className="ml-2 tabular font-bold text-zinc-300">{row.oddsText}</span> : null}
+              {row.oddsText !== "—" ? <span className="web-only ml-2 tabular font-bold text-zinc-300">{row.oddsText}</span> : null}
             </div>
             {row.final ? <div className="text-[12px] text-zinc-400">Final {row.final}</div> : null}
             <div className="text-[11px] text-zinc-500">{postedLine(row)}</div>

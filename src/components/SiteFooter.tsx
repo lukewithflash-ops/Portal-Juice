@@ -5,7 +5,10 @@ import { APP_STORE_URL, appStoreLive } from "@/lib/appStore";
 export default function SiteFooter() {
   return (
     <footer className="border-t border-purple-500/15 px-4 py-8 text-center text-xs text-zinc-500">
-      <p>{FOOTER_LINE}</p>
+      <p>
+        <span className="web-only">{FOOTER_LINE}</span>
+        <span className="native-only">For entertainment and info. Portal Juice is not a book and does not take the other side.</span>
+      </p>
       <p className="mt-1">No real-money wagering in this app. 21+ (18+ where legal). Gambling problem? Call or text 1-800-GAMBLER.</p>
       <p className="mt-2 space-x-3">
         <Link href="/record">Official record</Link>
