@@ -173,7 +173,7 @@ export default function ParlayBreakdownClient() {
         </p>
       )}
 
-      <p className="text-[10px] leading-4 text-zinc-500">{PARLAY_NOTE} 21+. If betting stops being fun, call or text 1-800-GAMBLER.</p>
+      <p className="text-[10px] leading-4 text-zinc-500"><span className="web-only">{PARLAY_NOTE} 21+. If betting stops being fun, call or text 1-800-GAMBLER.</span><span className="native-only">Legs are treated as independent, so this is a plain read of the numbers typed in. An estimate, not a guarantee. 21+.</span></p>
     </div>
   );
 }

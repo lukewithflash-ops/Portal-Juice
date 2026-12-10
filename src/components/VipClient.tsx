@@ -443,7 +443,7 @@ export default function VipClient() {
             {d.record.streak?.kind === "W" && d.record.streak.n > 1 ? <span className="ml-auto text-[11px] font-black text-[color:var(--plus)]">🔥 W{d.record.streak.n} streak</span> : null}
           </div>
           <h2 className="mt-1 text-[20px] font-black leading-6 text-[color:var(--flat)]">The day’s strongest picks, with the numbers behind each one.</h2>
-          <p className="mt-1 text-[13px] text-zinc-400">Built only from ESPN stats, game logs, injuries and DraftKings lines. {VIP_NOTE}</p>
+          <p className="mt-1 text-[13px] text-zinc-400">Built only from ESPN stats, game logs and injuries<span className="web-only"> and DraftKings lines</span>. {VIP_NOTE}</p>
           <Join d={d} onDone={load} />
           <NativeJoin d={d} onDone={load} />
           {!d.access.vip ? <p className="native-only mt-2 text-[13px] text-zinc-300" data-testid="vip-native-note">Every VIP pick is public once it’s graded. See the full record below.</p> : null}
@@ -503,8 +503,8 @@ export default function VipClient() {
       <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-[12px] leading-relaxed text-zinc-400">
         <h2 className="mb-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-zinc-500">How VIP picks are made</h2>
         <p>
-          Every leg on upcoming games is scored from ESPN data: recent form, season and home/road splits, matchup history, injuries, and DraftKings line movement. A leg only becomes a VIP pick if it leans strong, has at least three
-          data reasons and few against, hit this exact line in at least 70% of the player’s last 8–10 games (60% of the last 5+ for teams), has a DraftKings price, and clears a 55% model hit chance. At most two per game and five a day.
+          Every leg on upcoming games is scored from ESPN data: recent form, season and home/road splits, matchup history, injuries<span className="web-only">, and DraftKings line movement</span>. A leg only becomes a VIP pick if it leans strong, has at least three
+          data reasons and few against, hit this exact line in at least 70% of the player’s last 8–10 games (60% of the last 5+ for teams), <span className="web-only">has a DraftKings price, </span>and clears a 55% model hit chance. At most two per game and five a day.
           Picks lock at least 30 minutes before start and are never edited. W/L/P only. {VIP_NOTE}
         </p>
       </section>
