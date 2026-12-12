@@ -2,7 +2,7 @@
 /**
  * Neon Portal 3v3 Rocket League arena: cyan (blue) vs orange goals, boost pads, three cars a side with player tags,
  * game-lock badge, quick-chat emote bar, goal/series explosions, BO pips, per-game tiles and an Arcade Player
- * Scoreboard. BLAST sends game results and rosters, not a goal timeline or (today) player stats, so nothing
+ * Scoreboard. BLAST sends game results, rosters and real per-game player box scores, not a goal timeline, so nothing
  * in-game is invented: the ball only replays finished games and stat cells stay blank until BLAST has numbers.
  * Polls /api/rlcs/[id] while the match is live (or about to start).
  */
@@ -455,10 +455,10 @@ export default function RlArena({ id, start, a, b, blue, bestOf, games, state, a
         </div>
         <p className="mt-1.5 text-[10px] text-zinc-500" data-testid="rl-stats-note">
           {hasStats
-            ? "Player stats from BLAST.tv" + (selGame ? " for this game" : " (series totals)") + ". 👑 = MVP."
+            ? "Player stats from BLAST.tv" + (selGame ? " for this game" : " (series totals)") + ". 👑 = MVP (top score on the winning team)."
             : snap.state === "pre"
               ? "Player stats appear once Game 1 kicks off."
-              : "BLAST.tv's public feed has no per-player or per-team game stats for this match, only rosters plus each game's score, arena and times. Stat cells show – instead of guessed numbers."}
+              : "BLAST.tv hasn't posted player stats for this match yet. Stat cells show – instead of guessed numbers."}
         </p>
         <p className="mt-1 text-[10px] text-zinc-500">Series and game scores from BLAST.tv{polling ? ", refreshing every few seconds" : ""}. No goal-by-goal feed exists, so the ball replays game results only.</p>
       </div>

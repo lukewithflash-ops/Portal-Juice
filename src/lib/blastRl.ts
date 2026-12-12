@@ -1,8 +1,8 @@
 import "server-only";
 /**
  * RLCS from BLAST.tv's public match JSON (the site's own frontend data: undocumented, best-effort), with
- * Polymarket tag 102756 as the fallback list. Series score plus per-game goals. No goal-by-goal feed exists,
- * so nothing here invents in-game events.
+ * Polymarket tag 102756 as the fallback list. Series score, per-game goals, and real per-game player box scores
+ * (rocketleague.blast.tv series data). No goal-by-goal feed exists, so nothing here invents in-game events.
  */
 import { polyEvents, POLY_TAG, sameSide, type PolyEvent } from "@/lib/polyCombat";
 
@@ -18,7 +18,7 @@ export type RlGame = {
   end: string | null;
   /** Started but not ended: the game in progress. */
   live: boolean;
-  /** Per-player rows for this game, only when BLAST sends them (it does not today). */
+  /** Per-player box score for this game (BLAST series-page data), null until BLAST has it. */
   players: RlPlayerStats | null;
 };
 /** A rostered player (BLAST /teams/{id}/players, role "player"). Roster only: no stats. */
@@ -249,6 +249,129 @@ export async function rlRoster(teamId: string): Promise<RlPlayer[]> {
     .map((p) => ({ id: str(p.id) ?? "", name: str(p.nickname) ?? "", nation: str(p.nationality) }));
 }
 
+/**
+ * Real per-game player box scores (score, goals, assists, saves, shots, demos) from BLAST.tv's own series page
+ * data (rocketleague.blast.tv/tournaments/{slug}/series/{id}, the Remix ".data" loader for that route; it is
+ * built from the official replays, map.ballchasingId). Undocumented, so: short timeout, in-memory cache, null on
+ * any failure. MVP is Rocket League's own rule applied to those real numbers: the top score on the game's winning
+ * team. Nothing is estimated.
+ */
+const SERIES_ROUTE = "sites/rl/routes/tournaments.$tournamentId_.series_.$seriesId.($teams)";
+
+/** Minimal turbo-stream (Remix single-fetch) decoder: line 1 is a flat array, "P<n>:" lines resolve promises. */
+export function decodeTurbo(raw: string): unknown {
+  const lines = raw.split("\n").filter(Boolean);
+  if (!lines.length) return null;
+  const arr: unknown[] = JSON.parse(lines[0]);
+  const proms = new Map<number, number | { ref: number }>();
+  for (const l of lines.slice(1)) {
+    const m = /^P(\d+):([\s\S]*)$/.exec(l);
+    if (!m) continue;
+    const v: unknown = JSON.parse(m[2]);
+    if (Array.isArray(v)) {
+      proms.set(Number(m[1]), arr.length);
+      arr.push(...v);
+    } else if (typeof v === "number") proms.set(Number(m[1]), { ref: v });
+  }
+  const memo = new Map<number, unknown>();
+  const h = (i: number, depth = 0): unknown => {
+    if (i < 0 || depth > 200) return null;
+    if (memo.has(i)) return memo.get(i);
+    const v = arr[i];
+    if (Array.isArray(v)) {
+      if (typeof v[0] === "string" && /^[A-Z]$/.test(v[0])) {
+        if (v[0] === "P") {
+          const p = proms.get(Number(v[1]));
+          const r = p == null ? null : typeof p === "number" ? h(p, depth + 1) : h(p.ref, depth + 1);
+          memo.set(i, r);
+          return r;
+        }
+        return v[0] === "D" ? v[1] : null;
+      }
+      const o: unknown[] = [];
+      memo.set(i, o);
+      for (const x of v) o.push(typeof x === "number" ? h(x, depth + 1) : null);
+      return o;
+    }
+    if (v && typeof v === "object") {
+      const o: Dict = {};
+      memo.set(i, o);
+      for (const [k, vi] of Object.entries(v as Record<string, number>)) {
+        const key = arr[Number(k.slice(1))];
+        if (typeof key === "string") o[key] = h(vi, depth + 1);
+      }
+      return o;
+    }
+    return v;
+  };
+  return h(0);
+}
+
+type BoxRow = { teamId: string | null; st: RlPlayerStat };
+function boxRow(raw: unknown): BoxRow | null {
+  const r = asDict(raw);
+  const name = str(r.playerName);
+  if (!name) return null;
+  return { teamId: str(r.teamId), st: { name, score: num(r.score), goals: num(r.goals), assists: num(r.assists), saves: num(r.saves), shots: num(r.shots), demos: num(r.demosInflicted), mvp: null } };
+}
+function bySide(rows: BoxRow[], a: string, b: string): RlPlayerStats | null {
+  const out: RlPlayerStats = { A: [], B: [] };
+  for (const r of rows) if (r.teamId === a) out.A.push(r.st);
+    else if (r.teamId === b) out.B.push(r.st);
+  return out.A.length || out.B.length ? out : null;
+}
+
+const boxMemo = new Map<string, { at: number; ttl: number; p: Promise<{ maps: Map<string, BoxRow[]>; summary: BoxRow[] } | null> }>();
+/** BLAST box scores for one series, keyed by BLAST map id, plus series totals. Cached 20 s live, 10 min once final. */
+export function rlBoxScores(id: string, slug: string | null, final: boolean): Promise<{ maps: Map<string, BoxRow[]>; summary: BoxRow[] } | null> {
+  const hit = boxMemo.get(id);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.p;
+  const url = "https://rocketleague.blast.tv/tournaments/" + encodeURIComponent(slug ?? "x") + "/series/" + id + ".data?_routes=" + encodeURIComponent(SERIES_ROUTE);
+  const p = fetch(url, { headers: { accept: "*/*", "user-agent": "Mozilla/5.0 (compatible; PortalJuice/1.0; +https://portaljuice.app)" }, signal: AbortSignal.timeout(7_000), cache: "no-store" })
+    .then(async (r) => {
+      if (!r.ok) return null;
+      const root = asDict(decodeTurbo(await r.text()));
+      const stats = asDict(asDict(asDict(root[SERIES_ROUTE]).data).statsPromise);
+      const maps = new Map<string, BoxRow[]>();
+      for (const m of asList(stats.maps).map(asDict)) {
+        const mid = str(m.id);
+        const rows = asList(m.players).map(boxRow).filter((x): x is BoxRow => !!x);
+        if (mid && rows.length) maps.set(mid, rows);
+      }
+      const summary = asList(stats.summary).map(boxRow).filter((x): x is BoxRow => !!x);
+      return maps.size || summary.length ? { maps, summary } : null;
+    })
+    .catch(() => null);
+  boxMemo.set(id, { at: Date.now(), ttl: final ? 600_000 : 20_000, p });
+  if (boxMemo.size > 200) boxMemo.delete(boxMemo.keys().next().value as string);
+  return p;
+}
+
+/** Puts real box scores on each game (by BLAST map id) and the series totals (BLAST's own summary, plus MVP counts). */
+export async function attachBoxScores(m: RlMatch, raw: unknown): Promise<void> {
+  const d = asDict(raw);
+  const box = await rlBoxScores(m.id, str(asDict(d.tournament).id), m.state === "post");
+  if (!box) return;
+  const ids = asList(d.maps).map((x) => str(asDict(x).id));
+  const mvps = new Map<string, number>();
+  m.games.forEach((g, i) => {
+    const rows = ids[i] ? box.maps.get(ids[i] as string) : undefined;
+    const ps = rows ? bySide(rows, m.teamA.id, m.teamB.id) : null;
+    if (!ps) return;
+    // Rocket League MVP: top score on the winning team of a finished game.
+    const win = g.end ? (g.a > g.b ? ps.A : g.b > g.a ? ps.B : null) : null;
+    const top = win?.length ? [...win].sort((x, y) => (y.score ?? -1) - (x.score ?? -1))[0] : null;
+    for (const r of [...ps.A, ...ps.B]) {
+      r.mvp = g.end ? (r === top ? 1 : 0) : null;
+      if (r.mvp) mvps.set(r.name, (mvps.get(r.name) ?? 0) + 1);
+    }
+    g.players = ps;
+  });
+  const sum = bySide(box.summary, m.teamA.id, m.teamB.id) ?? sumPlayerStats(m.games);
+  if (sum) for (const r of [...sum.A, ...sum.B]) r.mvp = m.games.some((g) => g.players && g.end) ? mvps.get(r.name) ?? 0 : null;
+  m.playerStats = sum;
+}
+
 export function rlLive(m: RlMatch, now = Date.now()): RlLive {
   return { id: m.id, state: m.state, start: m.start, bestOf: m.bestOf, scoreA: m.scoreA, scoreB: m.scoreB, blue: m.blue, games: m.games, roster: m.roster, playerStats: m.playerStats, fetchedAt: now };
 }
@@ -264,7 +387,7 @@ export async function rlMatch(id: string): Promise<RlMatch | null> {
   const raw = await getCached("https://api.blast.tv/v2/matches/" + id + "/detailed", 10_000).catch(() => null);
   const m = raw ? parseBlastMatch(raw) : (await rlMatches()).find((x) => x.id === id) ?? null;
   if (m) {
-    const [poly, ra, rb] = await Promise.all([polyRl().catch(() => []), rlRoster(m.teamA.id), rlRoster(m.teamB.id)]);
+    const [poly, ra, rb] = await Promise.all([polyRl().catch(() => []), rlRoster(m.teamA.id), rlRoster(m.teamB.id), raw ? attachBoxScores(m, raw).catch(() => undefined) : undefined]);
     dress([m], poly);
     m.roster = { A: ra, B: rb };
   }
