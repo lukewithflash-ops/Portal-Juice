@@ -3,6 +3,7 @@ import PageHeader from "@/components/PageHeader";
 import { getPropsBoard } from "@/lib/espn";
 import { ptTime } from "@/lib/time";
 import PropsBoard from "@/components/PropsBoard";
+import CombatPropsStrip from "@/components/CombatPropsStrip";
 
 
 export const revalidate = 60;
@@ -17,6 +18,7 @@ export default async function PropsPage() {
   return (
     <>
       <PageHeader title="Props" sub={<>Today’s player lines · {ptTime(fetchedAt)}</>} note="Open a game for the full list." />
+      <CombatPropsStrip />
       {groups.length === 0 ? (
         <p className="panel rounded-xl px-4 py-5 text-sm text-zinc-400">No player props posted for today’s games.</p>
       ) : (

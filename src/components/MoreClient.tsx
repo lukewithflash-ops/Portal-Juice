@@ -7,6 +7,7 @@ import { getAccount, getServerAccount, subscribeAccount } from "@/lib/syncClient
 import { usePrefs } from "@/components/Prefs";
 import { TeamPicker } from "@/components/SiteHeader";
 import BookSyncSection from "@/components/BookSyncSection";
+import InstallCard from "@/components/InstallCard";
 
 type Row = { href: string; label: string; sub: import("react").ReactNode; web?: boolean };
 const GROUPS: { title: string; rows: Row[] }[] = [
@@ -117,6 +118,8 @@ export default function MoreClient({ coins = false, native = false }: { coins?: 
           ) : null}
         </div>
       </section>
+
+      {native ? null : <InstallCard />}
 
       {native ? null : <BookSyncSection />}
 

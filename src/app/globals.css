@@ -1578,3 +1578,17 @@ body { min-height: 0; }
 .prop-record-k { font-size: 10px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; color: #c4b5fd; }
 .prop-record b { font-size: 17px; font-weight: 900; color: var(--heat); }
 .prop-record-n { font-size: 11px; font-weight: 700; color: #a1a1aa; }
+
+
+/* ---- v1.0.4 arcade fight + RLCS arena ---- */
+@keyframes oct-pop { 0% { opacity: 0; transform: scale(.7); } 15% { opacity: 1; transform: scale(1.08); } 30% { transform: scale(1); } 100% { opacity: 1; } }
+.oct-pop { transform-box: fill-box; transform-origin: center; animation: oct-pop 600ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes oct-pulse { 0%,100% { opacity: .25; } 50% { opacity: .9; } }
+.oct-pulse { animation: oct-pulse 1.4s ease-in-out infinite; }
+@keyframes rl-spin { to { transform: rotate(360deg); } }
+.rl-portal { transform-box: fill-box; transform-origin: center; animation: rl-spin 14s linear infinite; }
+@keyframes rl-pad { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+.rl-pad { animation: rl-pad 2.2s ease-in-out infinite; }
+@keyframes rl-boost { 0%,100% { opacity: .25; } 50% { opacity: .8; } }
+.rl-boost { animation: rl-boost .5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .oct-pop, .oct-pulse, .rl-portal, .rl-pad, .rl-boost { animation: none; } }

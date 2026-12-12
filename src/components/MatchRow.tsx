@@ -1,3 +1,5 @@
+"use client";
+
 import { espnImg } from "@/lib/espnImg";
 import Link from "next/link";
 import WinBar from "@/components/WinBar";

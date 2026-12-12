@@ -16,12 +16,17 @@ const ICONS: Record<string, string> = {
   atp: "🎾",
   wta: "🎾",
   ufc: "🥊",
+  pfl: "🥊",
+  "mma.pfl": "🥊",
+  boxing: "🥊",
+  rlcs: "🚀",
 };
 
 /** Possession / at-bat icon for the league. Soccer leagues get ⚽; unknown leagues a neutral dot. */
 export function sportIcon(league: string | null | undefined): string {
   const lg = (league ?? "").toLowerCase();
   if (ICONS[lg]) return ICONS[lg];
+  if (lg.startsWith("mma.")) return "🥊";
   if (lg && isSoccerLeague(lg)) return "⚽";
   return "●";
 }

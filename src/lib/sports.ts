@@ -5,8 +5,9 @@ import { winPct, type WinPct } from "@/lib/winPct";
 import { ESPN_CATALOG } from "@/lib/espnCatalog";
 import { focusSession, parseRaceSeason, raceHref, type RaceEvent } from "@/lib/racing";
 
-export type SportKind = "team" | "soccer" | "tennis" | "fight" | "golf" | "racing";
-export type SportLeague = { id: string; label: string; name: string; group: string; path: string; kind: SportKind };
+export type SportKind = "team" | "soccer" | "tennis" | "fight" | "golf" | "racing" | "esports";
+/** source: leagues ESPN does not carry (Boxing from Polymarket, RLCS from BLAST). Their path is a label only. */
+export type SportLeague = { id: string; label: string; name: string; group: string; path: string; kind: SportKind; source?: "polymarket" | "blast" };
 
 export const SPORT_LEAGUES: SportLeague[] = [
   { id: "wnba", label: "WNBA", name: "WNBA", group: "Basketball", path: "basketball/wnba", kind: "team" },
@@ -22,10 +23,15 @@ export const SPORT_LEAGUES: SportLeague[] = [
   { id: "wta", label: "WTA", name: "WTA Tennis", group: "Tennis", path: "tennis/wta", kind: "tennis" },
   { id: "pga", label: "PGA", name: "PGA Tour", group: "Golf", path: "golf/pga", kind: "golf" },
   { id: "ufc", label: "UFC", name: "UFC", group: "MMA", path: "mma/ufc", kind: "fight" },
+  { id: "boxing", label: "Boxing", name: "Boxing", group: "Boxing", path: "boxing/boxing", kind: "fight", source: "polymarket" },
+  { id: "rlcs", label: "RLCS", name: "RLCS · Rocket League", group: "Esports", path: "esports/rlcs", kind: "esports", source: "blast" },
   { id: "racing.f1", label: "F1", name: "Formula 1", group: "Racing", path: "racing/f1", kind: "racing" },
   { id: "racing.nascar-premier", label: "NASCAR", name: "NASCAR Cup Series", group: "Racing", path: "racing/nascar-premier", kind: "racing" },
   { id: "racing.irl", label: "IndyCar", name: "IndyCar", group: "Racing", path: "racing/irl", kind: "racing" },
 ];
+
+/** Leagues read from ESPN scoreboards (everything but Boxing and RLCS). */
+export const ESPN_SPORT_LEAGUES: SportLeague[] = SPORT_LEAGUES.filter((l) => !l.source);
 
 const CATALOG_GROUP: Record<string, string> = {
   football: "Football", basketball: "Basketball", baseball: "Baseball", hockey: "Hockey", soccer: "Soccer", tennis: "Tennis", golf: "Golf",

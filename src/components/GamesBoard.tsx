@@ -10,6 +10,10 @@ import MatchRow from "@/components/MatchRow";
 import NextSlate from "@/components/NextSlate";
 import GolfBoardView from "@/components/GolfBoardView";
 import { SPORT_LEAGUES, todayOnly, type SportSlate } from "@/lib/sports";
+import { sportIcon } from "@/lib/sportIcon";
+
+/** Fight and esports leagues sit first among the extra sports, with their icon. */
+const FEATURED = ["ufc", "boxing", "rlcs"];
 import { useRouter } from "next/navigation";
 import GameTile, { type MoveFlag } from "@/components/GameTile";
 import { SplitsProvider } from "@/components/SplitBars";
@@ -202,11 +206,15 @@ export default function GamesBoard({
               </Chip>
             );
           })}
-          {SPORT_LEAGUES.filter((l) => (sportCount(sports[l.id]) > 0) || league === l.id).map((l) => (
-            <Chip key={l.id} active={league === l.id} onClick={() => setLeague(l.id)}>
-              {l.label}
-            </Chip>
-          ))}
+          {[...SPORT_LEAGUES]
+            .sort((a, b) => Number(FEATURED.includes(b.id)) - Number(FEATURED.includes(a.id)))
+            .filter((l) => (sportCount(sports[l.id]) > 0) || league === l.id)
+            .map((l) => (
+              <Chip key={l.id} active={league === l.id} onClick={() => setLeague(l.id)}>
+                {FEATURED.includes(l.id) ? <span aria-hidden>{sportIcon(l.id)} </span> : null}
+                {l.label}
+              </Chip>
+            ))}
         </div>
         </div>
       </div>

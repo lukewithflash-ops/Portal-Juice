@@ -1,7 +1,7 @@
 import "server-only";
 import { getLive } from "@/lib/espn";
 import { LEAGUES, parseScoreboard, sportsDate } from "@/lib/slate";
-import { SPORT_LEAGUES, parseSportScoreboard } from "@/lib/sports";
+import { ESPN_SPORT_LEAGUES, SPORT_LEAGUES, parseSportScoreboard } from "@/lib/sports";
 import { gradePick } from "@/lib/grade";
 import { pickFromLeg } from "@/lib/legPick";
 import { markPlus } from "@/lib/plusLegs";
@@ -128,7 +128,7 @@ async function loadWindow(today: string, days: string[]): Promise<SlateGame[]> {
         : []
     );
   });
-  const extra = SPORT_LEAGUES.filter((l) => l.kind !== "golf").map(async (l): Promise<SlateGame[]> => {
+  const extra = ESPN_SPORT_LEAGUES.filter((l) => l.kind !== "golf").map(async (l): Promise<SlateGame[]> => {
     const inSeason = (m: string) => [11, 12, 1, 2, 3, 4].includes(Number(m.slice(4)));
     const urls = COLLEGE_HOOPS.has(l.id)
       ? months.flatMap((m) =>

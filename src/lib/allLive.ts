@@ -5,7 +5,8 @@ import "server-only";
  */
 import { getJson } from "@/lib/espn";
 import { LEAGUES, parseScoreboard, sportsDate } from "@/lib/slate";
-import { catalogLeague, parseSportScoreboard, SPORT_LEAGUES, type SportLeague , type TennisPoint } from "@/lib/sports";
+import { catalogLeague, ESPN_SPORT_LEAGUES, parseSportScoreboard, SPORT_LEAGUES, type SportLeague , type TennisPoint } from "@/lib/sports";
+import { customSlate } from "@/lib/combatFetch";
 import { ESPN_CATALOG } from "@/lib/espnCatalog";
 import { gameRoute } from "@/lib/gameRoute";
 
@@ -215,7 +216,26 @@ async function pull(): Promise<AllLive> {
     }),
   );
   const hot = await scanHot();
-  const named = [...SPORT_LEAGUES, ...CATALOG.filter((l) => hot.has(l.id))];
+  const named = [...ESPN_SPORT_LEAGUES, ...CATALOG.filter((l) => hot.has(l.id))];
+  // Boxing (Polymarket) and RLCS (BLAST): their own feeds, same live rows.
+  const custom = SPORT_LEAGUES.filter((l) => l.source).map((l) =>
+    guarded(l.id, async () =>
+      (await customSlate(l)).matches
+        .filter((m) => m.state === "in")
+        .map((m) => ({
+          key: `${l.id}/${m.id}`,
+          league: l.id,
+          label: l.label,
+          group: l.group,
+          id: m.id,
+          href: gameRoute(l.id, m.id),
+          detail: m.detail,
+          event: [m.event, m.round].filter(Boolean).join(" · ") || null,
+          away: side(m.away),
+          home: side(m.home),
+        })),
+    ),
+  );
   const extra = pool(
     named.map((l) => () =>
       guarded(l.id, async () => {
@@ -230,7 +250,7 @@ async function pull(): Promise<AllLive> {
       }),
     ),
   );
-  const all = [...(await Promise.all(core)).flat(), ...(await extra).flat()];
+  const all = [...(await Promise.all(core)).flat(), ...(await extra).flat(), ...(await Promise.all(custom)).flat()];
   const seen = new Set<string>();
   const games = all.filter((g) => (seen.has(g.key) ? false : (seen.add(g.key), true)));
   await serversFor(games).catch(() => {});

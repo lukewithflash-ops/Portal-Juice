@@ -3,12 +3,16 @@ import "server-only";
 import { EspnMissing, getJson } from "@/lib/espn";
 import { parseMatch, parseMatchFeed, parseMatchPrice, parseMatchStats, parseSportScoreboard, sportLeague, summaryProjection, type Match, type MatchEvent, type SportSlate, type StatRow } from "@/lib/sports";
 import { winPct } from "@/lib/winPct";
+import { customMatch, customSlate } from "@/lib/combatFetch";
+import type { PolyEvent } from "@/lib/polyCombat";
+import type { RlMatch } from "@/lib/blastRl";
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports/";
 
 export async function getSportSlate(id: string): Promise<SportSlate | null> {
   const league = sportLeague(id);
   if (!league) return null;
+  if (league.source) return customSlate(league);
   const data = await getJson(`${BASE}${league.path}/scoreboard`);
   const { matches, golf } = parseSportScoreboard(league, data);
   return { league, matches, golf, fetchedAt: new Date().toISOString() };
@@ -35,16 +39,34 @@ async function tennisServer(leaguePath: string, eventId: string, matchId: string
   for (const e of [m.away, m.home]) if ((side && e.id === side) || (id && (e.id === id || e.id.split("-").includes(id)))) e.serving = true;
 }
 
-export type MatchPage = { match: Match; feed: MatchEvent[]; stats: StatRow[]; hasSummary: boolean };
+export type MatchPage = {
+  match: Match;
+  feed: MatchEvent[];
+  stats: StatRow[];
+  hasSummary: boolean;
+  /** ESPN card (event) id for a fight; needed by the core API. */
+  eventId?: string;
+  /** Scheduled rounds for a fight, from the scoreboard format. */
+  rounds?: number;
+  /** Boxing: the Polymarket event behind the match. */
+  poly?: PolyEvent | null;
+  /** RLCS: the series with per-game goals. */
+  rl?: RlMatch | null;
+};
 
 /** One match: from the scoreboard, plus the summary feed and stats when ESPN has them. */
 export async function getMatch(id: string, matchId: string): Promise<MatchPage | null> {
   const league = sportLeague(id);
+  if (league?.source) {
+    const c = await customMatch(league.id, matchId);
+    return c ? { match: c.match, feed: [], stats: [], hasSummary: false, poly: c.poly, rl: c.rl } : null;
+  }
   if (!league || league.kind === "golf" || !/^\d+$/.test(matchId)) return null;
   let failed = 0;
   const board = await (league.kind === "tennis" ? boardJson : getJson)(`${BASE}${league.path}/scoreboard`).catch(() => ((failed += 1), null));
   let match: Match | null = null;
   let eventId = "";
+  let rounds: number | undefined;
   for (const ev of ((board as { events?: Record<string, unknown>[] } | null)?.events ?? [])) {
     const comps = [
       ...((ev.competitions as unknown[]) ?? []),
@@ -54,6 +76,7 @@ export async function getMatch(id: string, matchId: string): Promise<MatchPage |
       if (String((c as { id?: string }).id) === matchId) {
         match = parseMatch(league, String(ev.name ?? ""), c, String(ev.date ?? ""));
         eventId = String(ev.id ?? "");
+        rounds = Number((c as { format?: { regulation?: { periods?: number } } }).format?.regulation?.periods) || undefined;
       }
     }
   }
@@ -84,5 +107,7 @@ export async function getMatch(id: string, matchId: string): Promise<MatchPage |
     feed: summary ? parseMatchFeed(summary) : [],
     stats: summary ? parseMatchStats(summary, match.away.name, match.home.name) : [],
     hasSummary: !!summary,
+    eventId: eventId || undefined,
+    rounds,
   };
 }
