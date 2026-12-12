@@ -36,7 +36,7 @@ export async function findPoly(tags: number[], a: string, b: string, start: stri
   return findEvent(lists.flat(), a, b, start);
 }
 
-export default async function MarketPanel({ ev, a, b, kind, dk }: { ev: PolyEvent | null; a: string; b: string; kind: "fight" | "rl"; dk?: FightOdds | null }) {
+export default async function MarketPanel({ ev, a, b, kind, dk, lock }: { ev: PolyEvent | null; a: string; b: string; kind: "fight" | "rl"; dk?: FightOdds | null; lock?: "live" | "final" | null }) {
   const ml = ev ? moneyline(ev) : null;
   const flow = ml ? await polyFlow(ml.conditionId).catch(() => null) : null;
   // Outcome index for side a ("away"/red/left).
@@ -56,11 +56,18 @@ export default async function MarketPanel({ ev, a, b, kind, dk }: { ev: PolyEven
     <section className="web-only foil-tile mt-4 p-4" data-testid="market-panel">
       <div className="flex items-center justify-between">
         <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-purple-200/80">Market &amp; money splits</h2>
-        {ev ? <span className="text-[10px] font-bold text-zinc-400">Polymarket · {usd(ev.volume)} traded</span> : null}
+        <span className="flex items-center gap-2">
+          {lock ? (
+            <span data-testid="market-lock" className="rounded-full border border-red-400/50 bg-red-500/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-red-300" title="Picks lock at kickoff">
+              🔒 LOCKED · {lock === "live" ? "LIVE" : "FINAL"}
+            </span>
+          ) : null}
+          {ev ? <span className="text-[10px] font-bold text-zinc-400">Polymarket · {usd(ev.volume)} traded</span> : null}
+        </span>
       </div>
-      {ml ? <Split label="Implied" left={a.split(" ").slice(-1)[0]} right={b.split(" ").slice(-1)[0]} a={ml.prices[ia]} b={ml.prices[ib]} note={"Moneyline " + pct(ml.prices[ia]) + " / " + pct(ml.prices[ib]) + (ml.bid != null && ml.ask != null ? " · bid " + ml.bid + " / ask " + ml.ask : "")} /> : null}
+      {ml ? <Split label={lock ? "Implied · LOCKED" : "Implied"} left={a.split(" ").slice(-1)[0]} right={b.split(" ").slice(-1)[0]} a={ml.prices[ia]} b={ml.prices[ib]} note={"Moneyline " + pct(ml.prices[ia]) + " / " + pct(ml.prices[ib]) + (ml.bid != null && ml.ask != null ? " · bid " + ml.bid + " / ask " + ml.ask : "")} /> : null}
       {flow ? (
-        <Split label="Money flow" left={a.split(" ").slice(-1)[0]} right={b.split(" ").slice(-1)[0]} a={flow.sides[ia]} b={flow.sides[ib]} note={"Polymarket flow: " + usd(flow.dollars) + " across the last " + flow.trades + " trades (not public betting %)."} />
+        <Split label={lock ? "Money flow · LOCKED" : "Money flow"} left={a.split(" ").slice(-1)[0]} right={b.split(" ").slice(-1)[0]} a={flow.sides[ia]} b={flow.sides[ib]} note={"Polymarket flow: " + usd(flow.dollars) + " across the last " + flow.trades + " trades (not public betting %)."} />
       ) : ml ? (
         <p className="mt-2 text-[10px] text-zinc-500">Money flow shows once there are 20+ trades on the moneyline.</p>
       ) : null}

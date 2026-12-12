@@ -1591,4 +1591,15 @@ body { min-height: 0; }
 .rl-pad { animation: rl-pad 2.2s ease-in-out infinite; }
 @keyframes rl-boost { 0%,100% { opacity: .25; } 50% { opacity: .8; } }
 .rl-boost { animation: rl-boost .5s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .oct-pop, .oct-pulse, .rl-portal, .rl-pad, .rl-boost { animation: none; } }
+@keyframes rl-rise { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.7); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -46px) scale(1); } }
+.rl-bubble { position: absolute; transform: translate(-50%, 0); white-space: nowrap; border: 2px solid; border-radius: 9999px; background: rgba(6,6,12,.88); padding: 3px 12px; font-size: 13px; font-weight: 900; letter-spacing: .02em; animation: rl-rise 1.9s ease-out forwards; }
+@keyframes rl-call { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } 70% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); } }
+.rl-callout { position: absolute; left: 50%; top: 22%; font-size: 30px; font-weight: 900; font-style: italic; letter-spacing: .06em; white-space: nowrap; animation: rl-call 2.3s ease-out forwards; }
+.rl-fx { position: absolute; top: 50%; width: 0; height: 0; }
+@keyframes rl-spark { 0% { opacity: 1; transform: translate(0,0) scale(1); } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.2); } }
+.rl-spark { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 9999px; animation: rl-spark 1.1s ease-out forwards; }
+.rl-fx::before { content: ""; position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; border-radius: 9999px; border: 4px solid var(--fx); box-shadow: 0 0 30px var(--fx); animation: rl-ring 1s ease-out forwards; }
+@keyframes rl-ring { 0% { opacity: .95; transform: scale(.2); } 100% { opacity: 0; transform: scale(3.2); } }
+@keyframes rl-lockpulse { 0%,100% { box-shadow: 0 0 0 0 rgba(248,113,113,.5); } 50% { box-shadow: 0 0 0 6px rgba(248,113,113,0); } }
+.rl-lock-live, .rl-tile-live { animation: rl-lockpulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .oct-pop, .oct-pulse, .rl-portal, .rl-pad, .rl-boost, .rl-lock-live, .rl-tile-live { animation: none; } .rl-bubble, .rl-callout, .rl-spark, .rl-fx::before { animation-duration: .01s; } }

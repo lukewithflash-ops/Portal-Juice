@@ -27,6 +27,8 @@ const fighter = (e: Entrant, color: string, img: string | null): Fighter => ({ n
 
 export const revalidate = 2;
 
+const msUntil = (iso: string) => Date.parse(iso) - Date.now();
+
 type Params = { league: string; id: string };
 
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
@@ -68,7 +70,8 @@ export default async function MatchPage({ params }: { params: Promise<Params> })
         {l.name}
         {m.state === "in" ? " · Live" : m.state === "post" ? " · Final" : ""}
       </p>
-      {m.state === "in" && l.kind !== "team" && l.kind !== "soccer" ? <AutoRefresh ms={l.kind === "tennis" ? 2500 : 5000} /> : null}
+      {m.state === "in" && l.kind !== "team" && l.kind !== "soccer" ? <AutoRefresh ms={league === "rlcs" ? 15000 : l.kind === "tennis" ? 2500 : 5000} /> : null}
+      {league === "rlcs" && m.state === "pre" && rl && msUntil(rl.start) < 30 * 60_000 ? <AutoRefresh ms={20000} /> : null}
       {l.kind === "team" || l.kind === "soccer" ? (
         <div className="mb-4">
           <GameLive league={league} id={id} away={m.away.short} home={m.home.short} props={[]} />
@@ -106,7 +109,11 @@ export default async function MatchPage({ params }: { params: Promise<Params> })
             b={{ name: rl.teamB.name, short: rl.teamB.short, logo: rl.teamB.logo, color: rl.teamB.color, score: rl.scoreB }}
             blue={rl.blue}
             bestOf={rl.bestOf}
-            games={rl.games.map((g) => ({ n: g.n, arena: g.arena, a: g.a, b: g.b, done: !!g.end }))}
+            games={rl.games.map((g) => ({ n: g.n, arena: g.arena, a: g.a, b: g.b, done: !!g.end, live: g.live, start: g.start, end: g.end, players: g.players }))}
+            id={rl.id}
+            start={rl.start}
+            roster={rl.roster}
+            playerStats={rl.playerStats}
             state={rl.state}
             arena={rl.location}
             stage={rl.stage}
@@ -129,7 +136,7 @@ export default async function MatchPage({ params }: { params: Promise<Params> })
             <MatchupOnGame league={league} id={id} />
           </div>
         ) : null}
-        {isUfc || league === "rlcs" || league === "boxing" ? <MarketPanel ev={poly} a={m.away.name} b={m.home.name} kind={league === "rlcs" ? "rl" : "fight"} dk={core?.odds ?? null} /> : null}
+        {isUfc || league === "rlcs" || league === "boxing" ? <MarketPanel ev={poly} a={m.away.name} b={m.home.name} kind={league === "rlcs" ? "rl" : "fight"} dk={core?.odds ?? null} lock={league === "rlcs" && rl ? (rl.state === "post" ? "final" : rl.state === "in" ? "live" : null) : null} /> : null}
         {l.kind === "tennis" ? <BoxScore league={league} id={id} live={m.state === "in"} /> : null}
         {stats.length ? (
           <section className="foil-tile mt-4 p-4">
