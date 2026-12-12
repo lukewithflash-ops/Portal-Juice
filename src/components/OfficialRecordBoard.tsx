@@ -92,6 +92,11 @@ export function OfficialRecordBoard({ board, limit }: { board: OfficialBoard; li
         <TallyTile label="Last 7 days" t={board.last7} />
         <TallyTile label="Last 30 days" t={board.last30} />
       </div>
+      <div className="foil-tile rounded-2xl px-4 py-3 text-[13px]" data-testid="official-props">
+        <span className="text-[10px] font-black uppercase tracking-[0.18em] text-zinc-500">Player props</span>{" "}
+        <b className="text-[color:var(--flat)]">{board.props.n ? formatRecord(board.props) : "0 graded yet"}</b>
+        <span className="text-zinc-500"> · every official prop, graded from the real final box score</span>
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <BreakdownTable title="By pick type" rows={board.byKind} />
         <BreakdownTable title="By sport" rows={board.bySport} />

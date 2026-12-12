@@ -34,3 +34,15 @@ const sec = "x".repeat(40);
 assert.equal(agentAuthorized(sec, sec), true); assert.equal(agentAuthorized("y".repeat(40), sec), false);
 assert.equal(agentAuthorized(null, sec), false); assert.equal(agentAuthorized("short", "short"), false); assert.equal(agentAuthorized(sec, undefined), false);
 console.log("ownerpick ok");
+
+import { buildOwnerPropPick } from "../src/lib/ownerPick";
+import { rowFromOwner } from "../src/lib/officialRecord";
+const pp = buildOwnerPropPick(g, "free", { athleteId: "3112335", name: "Jalen Brunson", team: "NYK", stat: "pts", statLabel: "Points", line: 26.5, provider: "ESPN" }, "Over", "", "20261026");
+assert.ok(typeof pp !== "string"); assert.equal(pp.odds, null); assert.equal(ownerPickText(pp), "Jalen Brunson Over 26.5 Points");
+assert.equal(ownerPickKey(pp), "1:prop:3112335:pts");
+assert.equal(typeof buildOwnerPropPick(g, "free", { athleteId: "1", name: "X", team: "NYK", stat: "pts", statLabel: "Points", line: 20.5, provider: null }, "BOS", "", "d"), "string");
+const prow = rowFromOwner({ ...pp, result: "hit", final: "BOS 100 – NYK 110" }, "choice-free");
+assert.ok(prow && prow.prop === true && prow.result === "win" && prow.units === null);
+const grow = rowFromOwner({ ...(s as object), result: "miss", final: "x" } as never, "choice-free");
+assert.ok(grow && !grow.prop);
+console.log("ownerpick props ok");

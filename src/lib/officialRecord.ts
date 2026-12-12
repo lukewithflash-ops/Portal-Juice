@@ -148,8 +148,8 @@ export function rowFromOwner(p: OwnerPick, kind: "choice-free" | "choice-vip"): 
   const result = normalizeResult(p.result);
   if (!result) return null;
   const odds = toAmerican(p.odds);
-  return finish({
-    id: `${kind}:${p.date}:${p.gameId}:${p.market}:${p.side}`,
+  const row = finish({
+    id: `${kind}:${p.date}:${p.gameId}:${p.market}:${p.side}${p.market === "prop" ? `:${p.athleteId ?? ""}:${p.stat ?? ""}` : ""}`,
     date: p.date,
     league: p.league,
     gameId: p.gameId,
@@ -162,6 +162,7 @@ export function rowFromOwner(p: OwnerPick, kind: "choice-free" | "choice-vip"): 
     start: p.start,
     kind,
   });
+  return p.market === "prop" ? { ...row, prop: true } : row;
 }
 
 export function rowFromVip(p: VipPick): OfficialRow | null {

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { isOwner, isVipUid } from "@/lib/vipAccess";
-import { getSlate } from "@/lib/espn";
+import { getGameDetail, getSlate } from "@/lib/espn";
+import { statFromMarket, statLabel } from "@/lib/breakdown";
 import { sportsDate } from "@/lib/slate";
-import { buildOwnerPick, DAILY_PICK_NAME, ownerPickText, type OwnerMarket, type OwnerSlot } from "@/lib/ownerPick";
+import { buildOwnerPick, buildOwnerPropPick, DAILY_PICK_NAME, ownerPickText, type OwnerMarket, type OwnerSlot } from "@/lib/ownerPick";
 import { saveOwnerPick } from "@/lib/ownerPickStore";
 import { vipPush } from "@/lib/push";
 import { agentAuthorized } from "@/lib/ownerAgent";
@@ -23,12 +24,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, games });
   }
   const slot = b.slot === "vip" ? "vip" : b.slot === "free" ? "free" : null;
-  const market = (["spread", "total", "ml"] as const).find((m) => m === b.market) ?? null;
+  const market = (["spread", "total", "ml", "prop"] as const).find((m) => m === b.market) ?? null;
   if (!slot || !market) return NextResponse.json({ error: "Pick a slot and market." }, { status: 400 });
   const slate = await getSlate();
   const g = slate.games.find((x) => x.id === b.gameId && x.league === b.league);
   if (!g) return NextResponse.json({ error: "Game not on today's slate." }, { status: 400 });
-  const pick = buildOwnerPick(g, slot as OwnerSlot, market as OwnerMarket, String(b.side ?? ""), String(b.note ?? ""), sportsDate());
+  let pick: ReturnType<typeof buildOwnerPick>;
+  if (market === "prop") {
+    // Player prop: must match a prop this game actually has posted (athleteId + stat), at the posted line.
+    const d = await getGameDetail(g.league, g.id).catch(() => null);
+    const want = String(b.athleteId ?? ""), stat = String(b.stat ?? "");
+    const found = (d?.props ?? []).map((p) => ({ p, stat: statFromMarket(g.league, p.market), line: Number(/-?\d+(?:\.\d+)?/.exec(p.line ?? "")?.[0]) })).find((x) => x.p.athleteId === want && x.stat === stat && Number.isFinite(x.line));
+    if (!found || !found.stat) return NextResponse.json({ error: "That player prop is not posted for this game." }, { status: 400 });
+    if (b.line !== undefined && b.line !== "" && Number(b.line) !== found.line) return NextResponse.json({ error: `Posted line is ${found.line}.` }, { status: 400 });
+    pick = buildOwnerPropPick(g, slot as OwnerSlot, { athleteId: found.p.athleteId, name: found.p.name, team: found.p.team, stat: found.stat, statLabel: statLabel(g.league, found.stat), line: found.line, provider: d?.propProvider ?? null }, String(b.side ?? ""), String(b.note ?? ""), sportsDate());
+  } else {
+    pick = buildOwnerPick(g, slot as OwnerSlot, market as OwnerMarket, String(b.side ?? ""), String(b.note ?? ""), sportsDate());
+  }
   if (typeof pick === "string") return NextResponse.json({ error: pick }, { status: 400 });
   if (agent) pick.postedBy = "assistant for owner";
   if (b.dryRun === "1") return NextResponse.json({ ok: true, dryRun: true, pick, text: ownerPickText(pick) });

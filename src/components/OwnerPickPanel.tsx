@@ -3,6 +3,7 @@ import { gameRoute } from "@/lib/gameRoute";
 import { DAILY_PICK_NAME, ownerPickText, type OwnerPick } from "@/lib/ownerPick";
 import type { OwnerSlotView } from "@/lib/ownerPickStore";
 import { ptDayTime } from "@/lib/time";
+import HitChip from "@/components/HitChip";
 
 function ResultChip({ result }: { result: NonNullable<OwnerPick["result"]> }) {
   const label = result === "hit" ? "W" : result === "miss" ? "L" : "P";
@@ -19,7 +20,15 @@ function PickRow({ pick }: { pick: OwnerPick }) {
         {pick.odds ? <span className="web-only tabular text-lg font-bold text-zinc-300">{pick.odds}</span> : null}
         {pick.result ? <ResultChip result={pick.result} /> : null}
       </div>
-      <div className="web-only text-[11px] text-zinc-500">DraftKings · at post</div>
+      {pick.market === "prop" && pick.athleteId && pick.stat && pick.line != null ? (
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-400" data-testid="ownerpick-prop-stats">
+          <span className="font-bold uppercase tracking-wider text-zinc-500">Player prop{pick.team ? ` · ${pick.team}` : ""}</span>
+          <span>Last 10 vs {pick.line}:</span>
+          <HitChip req={{ league: pick.league, athleteId: pick.athleteId, stat: pick.stat, line: pick.line }} />
+        </div>
+      ) : (
+        <div className="web-only text-[11px] text-zinc-500">DraftKings · at post</div>
+      )}
       {pick.note ? <p className="mt-1 text-[13px] leading-snug text-zinc-300">“{pick.note}”</p> : null}
       {pick.final ? <p className="mt-1 text-[12px] text-zinc-400">Final {pick.final}</p> : null}
     </Link>
@@ -32,6 +41,8 @@ export function OwnerPickPanel({ slot, view, locked = false }: { slot: "vip" | "
     ? `${view.record.w}-${view.record.l}-${view.record.p}${view.record.rate !== null ? ` · ${view.record.rate}%` : ""}${view.record.streak ? ` · ${view.record.streak}` : ""}`
     : "No graded picks yet";
   const recent = view.history.filter((p) => p.result);
+  const pr = view.propRecord;
+  const propRec = pr && pr.w + pr.l + pr.p ? `${pr.w}-${pr.l}-${pr.p}${pr.rate !== null ? ` · ${pr.rate}%` : ""}` : null;
   return (
     <section aria-label={`${DAILY_PICK_NAME} ${slot}`} data-testid={`ownerpick-${slot}`} className="gold-edge rounded-2xl">
       <div className="foil-tile p-4">
@@ -64,7 +75,7 @@ export function OwnerPickPanel({ slot, view, locked = false }: { slot: "vip" | "
             </ol>
           </div>
         ) : null}
-        <div className="mt-3 rounded-xl bg-white/5 px-3 py-2 text-[12px] font-bold text-[color:var(--flat)]">Record {rec}. Not a guarantee. <Link href="/record" className="text-[color:var(--gold)]">Full record</Link></div>
+        <div className="mt-3 rounded-xl bg-white/5 px-3 py-2 text-[12px] font-bold text-[color:var(--flat)]">Record {rec}.{propRec ? <span data-testid={`ownerpick-proprec-${slot}`}> Props {propRec}.</span> : null} Not a guarantee. <Link href="/record" className="text-[color:var(--gold)]">Full record</Link></div>
       </div>
     </section>
   );

@@ -1,6 +1,8 @@
 import "server-only";
 import { chatEnabled, redis } from "@/lib/chat";
 import { getLive } from "@/lib/espn";
+import { gradePick } from "@/lib/grade";
+import { pickFromLeg } from "@/lib/legPick";
 import { gradeOwnerPick, mergeOwnerDay, ownerRecord, parseOwnerDay, type OwnerPick, type OwnerRecord, type OwnerSlot } from "@/lib/ownerPick";
 
 const KEY = (s: OwnerSlot) => `pj:ownerpick:${s}`;
@@ -18,6 +20,13 @@ async function all(slot: OwnerSlot): Promise<OwnerPick[]> {
   });
 }
 
+function gradeOwnerProp(p: OwnerPick, snap: NonNullable<Awaited<ReturnType<typeof getLive>>>): OwnerPick["result"] {
+  if (!p.athleteId || !p.stat || p.line == null) return null;
+  const leg = { league: p.league, gameId: p.gameId, kind: "prop" as const, athleteId: p.athleteId, athleteName: p.athleteName, stat: p.stat, line: p.line, pick: p.side === "Under" ? ("under" as const) : ("over" as const) };
+  const r = gradePick(pickFromLeg(leg, { home: p.homeAbbr, away: p.awayAbbr }), snap);
+  return r === "win" ? "hit" : r === "loss" ? "miss" : r === "push" ? "push" : null;
+}
+
 async function writeDay(slot: OwnerSlot, date: string, picks: OwnerPick[]) {
   if (!picks.length) {
     await redis(["HDEL", KEY(slot), date]);
@@ -33,7 +42,8 @@ async function settle(slot: OwnerSlot, picks: OwnerPick[]) {
     const snap = await getLive(p.league, p.gameId).catch(() => null);
     if (!snap || snap.state !== "post") continue;
     const a = snap.awayScore === null ? null : Number(snap.awayScore), h = snap.homeScore === null ? null : Number(snap.homeScore);
-    const result = gradeOwnerPick(p, a, h);
+    // Player props grade from the real final box score (same grader as VIP props); game markets from the final score.
+    const result = p.market === "prop" ? gradeOwnerProp(p, snap) : gradeOwnerPick(p, a, h);
     if (!result) continue;
     picks[i] = { ...p, result, final: `${p.awayAbbr} ${a} – ${p.homeAbbr} ${h}` };
     dirty.add(p.date);
@@ -43,16 +53,16 @@ async function settle(slot: OwnerSlot, picks: OwnerPick[]) {
   }
 }
 
-export type OwnerSlotView = { pick: OwnerPick | null; picks: OwnerPick[]; record: OwnerRecord; history: OwnerPick[] };
+export type OwnerSlotView = { pick: OwnerPick | null; picks: OwnerPick[]; record: OwnerRecord; history: OwnerPick[]; /** Player props only, graded from real box scores. */ propRecord?: OwnerRecord };
 
 export async function ownerSlot(slot: OwnerSlot, date: string): Promise<OwnerSlotView> {
-  const empty = { pick: null, picks: [], record: ownerRecord([]), history: [] };
+  const empty = { pick: null, picks: [], record: ownerRecord([]), history: [], propRecord: ownerRecord([]) };
   if (!chatEnabled()) return empty;
   try {
     const allPicks = await all(slot);
     await settle(slot, allPicks);
     const today = allPicks.filter((p) => p.date === date);
-    return { pick: today[0] ?? null, picks: today, record: ownerRecord(allPicks), history: allPicks.slice(0, 30) };
+    return { pick: today[0] ?? null, picks: today, record: ownerRecord(allPicks), history: allPicks.slice(0, 30), propRecord: ownerRecord(allPicks.filter((p) => p.market === "prop")) };
   } catch {
     return empty;
   }

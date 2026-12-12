@@ -9,7 +9,7 @@ import type { Game } from "@/lib/slate";
 export const DAILY_PICK_NAME = "Bettor's Choice";
 
 export type OwnerSlot = "vip" | "free";
-export type OwnerMarket = "spread" | "total" | "ml";
+export type OwnerMarket = "spread" | "total" | "ml" | "prop";
 export type OwnerPick = {
   slot: OwnerSlot;
   date: string;
@@ -20,8 +20,15 @@ export type OwnerPick = {
   homeAbbr: string;
   start: string;
   market: OwnerMarket;
-  /** Team abbr for spread/ml, "Over"/"Under" for totals. */
+  /** Team abbr for spread/ml, "Over"/"Under" for totals and player props. */
   side: string;
+  /** Player props only: the posted ESPN prop this pick was built from. */
+  athleteId?: string;
+  athleteName?: string;
+  team?: string;
+  /** Stat key (STAT_OPTIONS) and its label, e.g. "pts" / "Points". */
+  stat?: string;
+  statLabel?: string;
   line: number | null;
   odds: string | null;
   provider: string;
@@ -72,6 +79,22 @@ export function buildOwnerPick(g: Game, slot: OwnerSlot, market: OwnerMarket, si
   };
 }
 
+export type OwnerPropInput = { athleteId: string; name: string; team: string; stat: string; statLabel: string; line: number; provider: string | null };
+
+/** Build a player-prop pick from a prop the game actually has posted (ESPN prop feed). No price is invented: odds stay null. */
+export function buildOwnerPropPick(g: Game, slot: OwnerSlot, prop: OwnerPropInput, side: string, note: string, date: string, now = new Date()): OwnerPick | string {
+  if (g.state !== "pre") return "That game has started.";
+  const st = Date.parse(g.start);
+  if (!Number.isFinite(st) || now.getTime() >= st) return "That game has started.";
+  if (side !== "Over" && side !== "Under") return "Pick Over or Under.";
+  if (!(prop.line > 0)) return "No posted line for that prop.";
+  return {
+    slot, date, league: g.league, gameId: g.id, label: `${g.away.abbr} @ ${g.home.abbr}`, awayAbbr: g.away.abbr, homeAbbr: g.home.abbr,
+    start: g.start, market: "prop", side, line: prop.line, odds: null, provider: prop.provider || "ESPN", note: note.trim().slice(0, 200), postedAt: now.toISOString(), result: null, final: null,
+    athleteId: prop.athleteId, athleteName: prop.name, team: prop.team, stat: prop.stat, statLabel: prop.statLabel,
+  };
+}
+
 export function gradeOwnerPick(p: Pick<OwnerPick, "market" | "side" | "line" | "homeAbbr">, away: number | null, home: number | null): OwnerPick["result"] {
   if (away === null || home === null || !Number.isFinite(away) || !Number.isFinite(home)) return null;
   if (p.market === "total") {
@@ -101,7 +124,8 @@ export function ownerRecord(picks: (Pick<OwnerPick, "date" | "result"> & { poste
   return { w, l, p, rate: w + l ? Math.round((w / (w + l)) * 1000) / 10 : null, streak: n ? `${wl[0].result === "hit" ? "W" : "L"}${n}` : null };
 }
 
-export function ownerPickText(p: Pick<OwnerPick, "market" | "side" | "line">): string {
+export function ownerPickText(p: Pick<OwnerPick, "market" | "side" | "line"> & { athleteName?: string; statLabel?: string }): string {
+  if (p.market === "prop") return `${p.athleteName ?? "Player"} ${p.side} ${p.line ?? 0} ${p.statLabel ?? ""}`.trim();
   if (p.market === "ml") return `${p.side} ML`;
   const l = p.line ?? 0;
   return p.market === "total" ? `${p.side} ${l}` : `${p.side} ${l > 0 ? "+" : ""}${l}`;
@@ -109,7 +133,8 @@ export function ownerPickText(p: Pick<OwnerPick, "market" | "side" | "line">): s
 
 
 /** Stable identity so a second post of the same side replaces that pick, not the whole day. */
-export function ownerPickKey(p: Pick<OwnerPick, "gameId" | "market" | "side">): string {
+export function ownerPickKey(p: Pick<OwnerPick, "gameId" | "market" | "side"> & { athleteId?: string; stat?: string }): string {
+  if (p.market === "prop") return `${p.gameId}:prop:${p.athleteId ?? ""}:${p.stat ?? ""}`;
   return `${p.gameId}:${p.market}:${p.side}`;
 }
 
