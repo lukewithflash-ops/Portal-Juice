@@ -4,6 +4,7 @@ import PlayerName from "@/components/PlayerName";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import HitChip from "@/components/HitChip";
+import PropRecordPill from "@/components/PropRecordPill";
 import type { PropRef } from "@/components/HitRatePanel";
 
 const PropSheet = dynamic(() => import("@/components/HitRatePanel"), { ssr: false });
@@ -35,6 +36,7 @@ export default function GamePropsHit({ league, gameId, initial, initialProvider 
   return (
     <div className="mt-2" data-testid="game-props-hit">
       {sheet ? <PropSheet prop={sheet} onClose={close} /> : null}
+      <PropRecordPill />
       <ul className="space-y-1.5">
         {rows.map((p) => (
           <li key={`${p.athleteId}-${p.stat}`}>
@@ -53,7 +55,7 @@ export default function GamePropsHit({ league, gameId, initial, initialProvider 
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-[10px] text-zinc-600">Chips: over in last 10 (ESPN game logs). <span className="web-only">Lines: {provider ?? "ESPN"}.</span><span className="native-only">Lines: ESPN.</span></p>
+      <p className="mt-1 text-[10px] text-zinc-600">Chips: % over in the last 10 (ESPN game logs). <span className="web-only">Lines: {provider ?? "ESPN"}.</span><span className="native-only">Lines: ESPN.</span></p>
     </div>
   );
 }

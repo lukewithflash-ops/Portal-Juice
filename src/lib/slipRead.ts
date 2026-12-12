@@ -32,6 +32,7 @@ import {
   findTeamGames,
   markNote,
   isWinnerMarket,
+  normalizeSide,
 } from "@/lib/slipImport";
 
 const GATEWAY = "https://ai-gateway.vercel.sh/v1/chat/completions";
@@ -172,11 +173,17 @@ export async function upcomingGames(): Promise<SlateGame[]> {
 }
 
 const HOOP_PATH: Record<string, string> = {
+  nfl: "football/nfl",
+  mlb: "baseball/mlb",
+  nhl: "hockey/nhl",
   nba: "basketball/nba",
   wnba: "basketball/wnba",
   ncaam: "basketball/mens-college-basketball",
   ncaaw: "basketball/womens-college-basketball",
 };
+
+/** Leagues whose ESPN rosters back up the player search (pro leagues and college hoops). */
+const ROSTER_LEAGUES = new Set(["nba", "wnba", "ncaam", "ncaaw", "nfl", "mlb", "nhl"]);
 
 async function roster(league: string, teamId: string): Promise<{ id: string; name: string }[]> {
   const path = HOOP_PATH[league];
@@ -199,7 +206,7 @@ async function roster(league: string, teamId: string): Promise<{ id: string; nam
  */
 export async function rosterPlayer(row: SlipRow, games: SlateGame[], max = 48): Promise<FoundPlayer | null> {
   const lg = (row.league ?? "").toLowerCase();
-  const hoops = games.filter((g) => (lg && BASKETBALL.has(lg) ? g.league === lg : BASKETBALL.has(g.league)));
+  const hoops = games.filter((g) => (lg && HOOP_PATH[lg] ? g.league === lg : ROSTER_LEAGUES.has(g.league)));
   if (!hoops.length) return null;
   const hint = [row.team, row.opponent].filter(Boolean).join(" ");
   const at = row.date ? Date.parse(row.date + "T23:00:00Z") : Date.now();
@@ -216,7 +223,7 @@ export async function rosterPlayer(row: SlipRow, games: SlateGame[], max = 48): 
     }
   }
   // Pro leagues before college (smaller, likelier), then printed team, then closest game.
-  const pro = (l: string) => (l === "nba" || l === "wnba" ? 0 : 1);
+  const pro = (l: string) => (l === "ncaam" || l === "ncaaw" ? 1 : 0);
   teams.sort((a, b) => b.score - a.score || pro(a.league) - pro(b.league) || a.dist - b.dist);
   const pickTeams = teams.slice(0, max);
   for (let i = 0; i < pickTeams.length; i += 16) {
@@ -309,7 +316,7 @@ async function propPlayer(row: SlipRow, games: SlateGame[]): Promise<FoundPlayer
   const plays = (h: FoundPlayer | null) => !!h?.teamId && games.some((g) => g.league === h.league && (g.home.id === h.teamId || g.away.id === h.teamId));
   if (hit && plays(hit) && (!row.league || row.league === hit.league || !BASKETBALL.has(row.league))) return hit;
   // Search can lag a trade or a new season; rosters are current. Basketball, or no sport printed.
-  if (sport === "basketball" || !row.league || BASKETBALL.has(row.league)) {
+  if (sport === "basketball" || !row.league || BASKETBALL.has(row.league) || ["nfl", "mlb", "nhl"].includes(row.league)) {
     const r = await rosterPlayer(row, games);
     if (r) return r;
   }
@@ -414,7 +421,7 @@ function prompt(today: string): string {
 Today is ${today}. Use it only to turn printed words like "Today", "Tomorrow", "Fri", "10/14" or "Oct 14" into a YYYY-MM-DD date.
 Weekday calendar (a bare weekday means the date in this list; past weekdays for finished legs, coming ones for open legs): ${calendar(today)}.
 Return JSON:
-{"legs":[{"subject":string,"kind":"prop"|"spread"|"total"|"moneyline","market":string,"line":number|null,"line_text":string|null,"side":"over"|"under"|null,"odds":number|null,"league":string|null,"date":string|null,"team":string|null,"opponent":string|null,"settled":boolean,"sport":"tennis"|"mma"|"team"|null,"result":"won"|"lost"|"push"|null}],"stake":null,"book":string|null,"entry":string|null,"date":string|null,"lines":[string]}
+{"legs":[{"subject":string,"kind":"prop"|"spread"|"total"|"moneyline","market":string,"line":number|null,"line_text":string|null,"side":"over"|"under"|null,"side_text":string|null,"side_cue":string|null,"odds":number|null,"league":string|null,"date":string|null,"team":string|null,"opponent":string|null,"settled":boolean,"sport":"tennis"|"mma"|"team"|null,"result":"won"|"lost"|"push"|null}],"stake":null,"book":string|null,"entry":string|null,"date":string|null,"lines":[string]}
 Read EVERY leg on the slip, top to bottom, even when there are many (up to 20). Each player block on a pick'em slip is one leg. Each line of a parlay or same-game parlay is one leg.
 - subject: the player for props (full name as printed), the team for spread/moneyline, the matchup ("AWAY @ HOME") for game totals. Tennis: the player.
 - Keep each leg's own details together: the matchup, date and teams for a leg come from that leg's own row or the game header it sits under, never from a neighboring leg.
@@ -423,7 +430,10 @@ Read EVERY leg on the slip, top to bottom, even when there are many (up to 20). 
 - "X+" means at least X: "1+ Shots on Goal" is line 0.5 side over, "2+ Hits" is line 1.5 side over, "25+ Points" is 24.5 over.
 - The line is the stat number printed with the stat or the More/Less (Over/Under) choice. NEVER use a jersey number ("#22", "No. 22"), odds ("+150", "-110"), a payout multiplier ("3x", "10x"), a pick or player count ("5 picks", "5-pick"), a game clock or time, a score, a live stat progress number ("0/1", "3 of 5"), or a projection/average label.
 - line_text: the line exactly as printed, e.g. "1+", "0.5", "24.5", "O 1.5". null if not printed.
-- side: "More", "Higher", "Over", an up arrow, or "O 24.5" means over; "Less", "Lower", "Under", a down arrow, or "U 24.5" means under. Moneyline and spread: null.
+- side: read ONLY the SELECTED / highlighted choice for that leg, never the one that is just offered. PrizePicks: the More/Less button that is filled, colored or outlined (the other is gray). Underdog: the Higher/Lower pill that is highlighted. DraftKings/FanDuel/BetMGM: "O 24.5"/"Over" or "U 24.5"/"Under" printed on the leg. Polymarket/prediction markets: "Yes" = over, "No" = under. An up arrow (↑, ▲) means over and a down arrow (↓, ▼) means under. If both choices look the same or you cannot tell which one is selected, use null. NEVER default to over. Moneyline and spread: null.
+- side_text: the exact word or symbol you read for the side ("More", "Less", "↑", "Higher", "O", "U", "Yes", "No"), else null.
+- side_cue: how you know it is selected: "highlighted", "filled", "checkmark", "printed" (the leg text itself says O/U), "arrow", or "unclear".
+- Cross-check side against the lines you list: if side_text appears next to that leg's line in lines, keep it; if the lines show the opposite word for that leg, use null.
 - odds: American odds for that leg if printed, else null. Never use the combined parlay odds for a leg.
 - league: the league if printed or plain from the slip (logos, team names, "NBA", "WNBA", "NCAAB", "NCAAW", "NFL", "CFB", "MLB", "NHL", "ATP", "WTA", "EPL", "MLS", "UFC"), else null.
 - date: the game date as YYYY-MM-DD when printed for that leg (or its game header), else null.
@@ -529,7 +539,11 @@ async function readOnce(dataUrl: string, auth: string, model: string, timeout: n
           market = fromText;
         }
       }
-      const side = String(l.side ?? "").toLowerCase();
+      // Side: the model's side and its printed word must agree; a conflict or "unclear" stays empty for you to pick.
+      const sideA = normalizeSide(l.side);
+      const sideB = normalizeSide(l.side_text);
+      const cueUnclear = typeof l.side_cue === "string" && /unclear/i.test(l.side_cue);
+      const sideRead: "Over" | "Under" | null = cueUnclear ? null : sideA && sideB && sideA !== sideB ? null : sideA ?? sideB;
       const odds = num(l.odds);
       // "1+" printed: over 0.5, whatever number the model put in line.
       const plus = kind === "prop" || kind === "total" ? plusLine(typeof l.line_text === "string" ? l.line_text : null) : null;
@@ -550,7 +564,7 @@ async function readOnce(dataUrl: string, auth: string, model: string, timeout: n
         market,
         ...(marketRaw ? { marketRaw } : {}),
         line,
-        selection: kind === "prop" || kind === "total" ? (sideFix ?? (/^(over|more|higher|o)$/.test(side) ? "Over" : /^(under|less|lower|u)$/.test(side) ? "Under" : null)) : null,
+        selection: kind === "prop" || kind === "total" ? (sideFix ?? sideRead) : null,
         odds: odds != null && Math.abs(odds) >= 100 && Math.abs(odds) < 100000 ? Math.round(odds) : null,
         league: leagueId(l.league),
         date: isoDate(l.date),

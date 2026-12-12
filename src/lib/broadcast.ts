@@ -169,3 +169,18 @@ export function markStarts(plays: Pick<LivePlay, "driveId" | "period">[], footba
   return out;
 }
 
+
+/** Short label for a period pill: Q1–Q4 / OT (basketball, football), H1/H2 (college hoops halves), P1–P3 (hockey), 1st/2nd (soccer halves), innings. */
+export function periodShort(period: string, league: string): string {
+  const p = period.trim();
+  const n = (p.match(/(\d+)/) ?? [])[1];
+  if (/overtime|\bot\b/i.test(p)) return n && n !== "1" ? n + "OT" : "OT";
+  if (/shoot/i.test(p)) return "SO";
+  const soccer = !["nfl", "ncaaf", "nba", "wnba", "ncaam", "ncaaw", "nhl", "mlb"].includes(league);
+  if (league === "nhl") return n ? (Number(n) > 3 ? "OT" : "P" + n) : p;
+  if (league === "mlb") return n ? (/top/i.test(p) ? "▲" : /bot/i.test(p) ? "▼" : "") + n : p;
+  if (soccer) return n ? (n === "1" ? "1st" : n === "2" ? "2nd" : p) : p;
+  if (/half/i.test(p)) return n ? "H" + n : p;
+  if (n) return Number(n) > 4 ? "OT" : "Q" + n;
+  return p.length > 6 ? p.slice(0, 6) : p;
+}

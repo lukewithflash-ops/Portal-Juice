@@ -577,15 +577,34 @@ export function currentDrive(plays: LivePlay[]): Drive | null {
   };
 }
 
-export function playerByName(boxes: LiveBox[], subject: string) {
+export function playerByName(boxes: LiveBox[], subject: string, athleteId?: string | null) {
+  const all = boxes.flatMap((b) => b.players);
+  // The ESPN id matched at import wins: it survives "J. Chase" vs "Ja'Marr Chase" and accents.
+  if (athleteId) {
+    const byId = all.find((p) => p.id === athleteId);
+    if (byId) return byId;
+  }
   const want = subject.toLowerCase().replace(/\s+/g, " ").trim();
   if (want.length < 2) return null;
-  const all = boxes.flatMap((b) => b.players);
   return (
     all.find((p) => p.name.toLowerCase() === want) ??
     all.find((p) => p.name.toLowerCase().includes(want) || want.includes(p.name.toLowerCase())) ??
-    null
+    closeName(all, want)
   );
+}
+
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "").replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
+/** Fuzzy fallback: same last name and first initial ("J. Chase" → "Ja'Marr Chase"). Only when exactly one player fits. */
+function closeName<T extends { name: string }>(all: T[], want: string): T | null {
+  const w = plain(want.replace(/\./g, ". ")).split(" ");
+  if (w.length < 2) return null;
+  const last = w[w.length - 1];
+  const first = w[0][0];
+  const hits = all.filter((p) => {
+    const n = plain(p.name).split(" ");
+    return n.length >= 2 && n[n.length - 1] === last && n[0][0] === first;
+  });
+  return hits.length === 1 ? hits[0] : null;
 }
 
 /** Player name at the start of ESPN play text ("Donovan Mitchell makes…"). Null when the text does not lead with a name. */

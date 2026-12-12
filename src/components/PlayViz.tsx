@@ -8,6 +8,7 @@ import { useEffect, useRef } from "react";
 import type { VizSpec } from "@/lib/playViz";
 import { bannerSpot, calloutFor, cameraFor, type Callout } from "@/lib/broadcast";
 import { useCam, useViewW } from "@/components/camCtx";
+import { JerseySprite } from "@/components/MiniCrew";
 
 /** Your logged player in this play. onBall: they are at the end of the ball's flight (the receiver), not the passer. */
 export type VizMine = { name: string; face: string | null; onBall: boolean } | null;
@@ -217,9 +218,9 @@ export default function PlayViz({ spec, color, mine, jersey = null, onDone }: { 
           )}
         </>
       ) : (
-        charsOn() ? <NeonChar sz={sz} color={color} pose={poseOf(spec)} /> : <circle r={sz * 0.75} fill={color} stroke="#fff" strokeWidth={sz * 0.14} />
+        spec.sport === "court" ? <JerseySprite x={0} y={0} s={1.45} color={color} num={jersey} active mood={spec.kind === "shot" || spec.kind === "ft" ? (spec.made ? "jump" : "sad") : "idle"} /> : charsOn() ? <NeonChar sz={sz} color={color} pose={poseOf(spec)} /> : <circle r={sz * 0.75} fill={color} stroke="#fff" strokeWidth={sz * 0.14} />
       )}
-      {jersey ? (
+      {jersey && spec.sport !== "court" ? (
         <g transform={`translate(0 ${sz * (ringA ? 2.35 : 1.75)})`} data-testid="viz-jersey">
           <rect x={-sz * 1.05} y={-sz * 0.55} width={sz * 2.1} height={sz * 1.1} rx={sz * 0.35} fill="#0b0618" stroke={ringA ? gold : color} strokeWidth={sz * 0.16} style={{ filter: `drop-shadow(0 0 ${sz * 0.35}px ${ringA ? gold : color})` }} />
           <text y={sz * 0.3} fontSize={sz * 0.85} fontWeight="900" textAnchor="middle" fill="#fff">{jersey}</text>
@@ -233,6 +234,7 @@ export default function PlayViz({ spec, color, mine, jersey = null, onDone }: { 
     </g>
   );
   const runPts = p.steps.find((s) => s.el === "a")?.pts;
+  const ballStep = spec.sport === "court" ? p.steps.find((s) => s.el === "b") : undefined;
   return (
     <g className={"play-viz" + (mine ? " viz-mine" : "") + (spec.big === "turnover" ? " viz-glitch" : "")} data-testid="play-viz" data-kind={spec.kind} data-mine={mine ? "1" : undefined} pointerEvents="none">
       {/* Trail under the runner: the ground the play covered. Glows gold for your player. */}
@@ -248,13 +250,22 @@ export default function PlayViz({ spec, color, mine, jersey = null, onDone }: { 
           style={{ filter: ringA || spec.big === "gain" ? `drop-shadow(0 0 ${sz * 0.8}px ${ringA ? gold : color})` : undefined, animationDelay: `${p.steps.find((s) => s.el === "a")?.at ?? 0}ms`, animationDuration: `${p.steps.find((s) => s.el === "a")?.ms ?? 900}ms` }}
         />
       ) : null}
+      {ballStep && ballStep.pts.length > 1 ? (
+        <polyline className="viz-trail viz-shot-trail" points={ballStep.pts.map((q) => q.join(",")).join(" ")} fill="none" stroke={spec.sport === "court" && spec.made ? "#f5c542" : "rgba(255,255,255,0.55)"} strokeWidth={0.32} strokeLinecap="round" strokeDasharray={spec.sport === "court" && spec.made ? undefined : "0.6 0.5"} pathLength={1} style={{ filter: "drop-shadow(0 0 0.6px #f97316)", animationDuration: `${ballStep.ms}ms` }} />
+      ) : null}
+      {spec.sport === "court" && spec.made && (spec.kind === "shot" || spec.kind === "ft") ? (
+        <g transform="translate(25 5.25)">
+          <circle className="viz-swish" r={1.1} fill="none" stroke="#f5c542" strokeWidth={0.3} style={{ animationDelay: `${ballStep?.ms ?? 800}ms` }} />
+          <circle className="viz-swish" r={1.1} fill="none" stroke="#38e8ff" strokeWidth={0.2} style={{ animationDelay: `${(ballStep?.ms ?? 800) + 160}ms` }} />
+        </g>
+      ) : null}
       {spec.sport === "football" && spec.kind === "penalty" ? (
         <g transform={`translate(${start[0]} ${start[1] - 4})`} className="viz-flag">
           <path d="M0 0 l2.4 -1.2 l-2.4 -1.2 z" fill="#f5c542" stroke="#000" strokeWidth="0.15" />
           <line x1="0" y1="0" x2="0" y2="3" stroke="#f5c542" strokeWidth="0.3" />
         </g>
       ) : null}
-      {!p.ballOnly ? (
+      {!p.ballOnly && !(spec.sport === "court" && !ringA) ? (
         <g ref={a} style={{ ...tf(start), opacity: 1 }}>
           {marker}
         </g>

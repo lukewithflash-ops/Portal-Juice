@@ -100,6 +100,43 @@ function shotEmote(p: LivePlay): string {
 const OFF: [number, number][] = [[25, 26], [8, 18], [42, 18], [6, 4], [44, 4]];
 const DEF: [number, number][] = [[25, 21], [12, 15], [38, 15], [14, 6], [36, 6]];
 
+/** Arcade player: team-colored jersey with the number ESPN lists, a glowing floor ring, an idle bounce. */
+export function JerseySprite({ x, y, s, color, num, active, dim, delay = 0, mood = "idle" }: { x: number; y: number; s: number; color: string; num?: string | null; active?: boolean; dim?: boolean; delay?: number; mood?: "idle" | "jump" | "sad" }) {
+  const w = s * 1.25;
+  return (
+    <g className="js-wrap" style={{ transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)` }} opacity={dim ? 0.7 : 1}>
+      <ellipse rx={s * 0.95} ry={s * 0.32} fill="rgba(0,0,0,0.45)" />
+      {active ? <ellipse className="js-active" rx={s * 1.35} ry={s * 0.48} fill="none" stroke="#f5c542" strokeWidth={s * 0.16} style={{ filter: `drop-shadow(0 0 ${s * 0.6}px #f5c542)` }} /> : <ellipse rx={s * 1.05} ry={s * 0.36} fill="none" stroke={color} strokeWidth={s * 0.1} opacity="0.8" />}
+      <g className={"js-body js-" + mood} style={{ animationDelay: `${delay}ms` }}>
+        {/* legs */}
+        <rect x={-w * 0.38} y={-s * 0.95} width={w * 0.28} height={s * 0.95} rx={s * 0.1} fill="#0b0618" stroke={color} strokeWidth={s * 0.06} />
+        <rect x={w * 0.1} y={-s * 0.95} width={w * 0.28} height={s * 0.95} rx={s * 0.1} fill="#0b0618" stroke={color} strokeWidth={s * 0.06} />
+        {/* shorts */}
+        <path d={`M${-w * 0.48} ${-s * 1.45} H${w * 0.48} L${w * 0.42} ${-s * 0.85} H${-w * 0.42} Z`} fill={color} stroke="rgba(0,0,0,0.5)" strokeWidth={s * 0.05} />
+        {/* tank-top jersey */}
+        <path d={`M${-w * 0.5} ${-s * 1.45} L${-w * 0.5} ${-s * 2.35} L${-w * 0.28} ${-s * 2.6} Q0 ${-s * 2.3} ${w * 0.28} ${-s * 2.6} L${w * 0.5} ${-s * 2.35} L${w * 0.5} ${-s * 1.45} Z`} fill={color} stroke="#fff" strokeWidth={s * 0.08} style={{ filter: `drop-shadow(0 0 ${s * 0.35}px ${color})` }} />
+        <path d={`M${-w * 0.5} ${-s * 1.62} H${w * 0.5}`} stroke="rgba(255,255,255,0.55)" strokeWidth={s * 0.07} />
+        {num ? <text y={-s * 1.72} fontSize={s * (num.length > 1 ? 0.62 : 0.72)} fontWeight="900" textAnchor="middle" fill="#fff" style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,0.6)", strokeWidth: s * 0.08 }}>{num}</text> : null}
+        {/* arms */}
+        <line x1={-w * 0.55} y1={-s * 2.3} x2={-w * 0.7} y2={mood === "jump" ? -s * 3.3 : -s * 1.55} stroke={color} strokeWidth={s * 0.2} strokeLinecap="round" />
+        <line x1={w * 0.55} y1={-s * 2.3} x2={w * 0.7} y2={mood === "jump" ? -s * 3.3 : -s * 1.55} stroke={color} strokeWidth={s * 0.2} strokeLinecap="round" />
+        {/* head */}
+        <circle cy={-s * 3.0} r={s * 0.42} fill="#1a1030" stroke={color} strokeWidth={s * 0.1} />
+        <path d={`M${-s * 0.4} ${-s * 3.08} Q0 ${-s * 3.6} ${s * 0.4} ${-s * 3.08}`} fill={color} opacity="0.9" />
+      </g>
+    </g>
+  );
+}
+
+/** Jersey numbers ESPN lists for a team's players on the floor (or starters), in box order. */
+function floorNumbers(snap: LiveSnap, abbr: string): (string | null)[] {
+  const box = snap.boxes.find((b) => b.abbr === abbr);
+  if (!box) return [];
+  const on = box.players.filter((p) => p.active === true);
+  const pool = (on.length >= 5 ? on : box.players.filter((p) => p.starter)).slice(0, 5);
+  return pool.map((p) => p.jersey ?? null);
+}
+
 /** Basketball: 10 on the floor, 5 per side. Offense = team of the newest play; the newest shooter stands at ESPN's real spot. Older shots are faint markers. */
 export function CourtCrew({ snap, awayColor, homeColor, freshIds }: { snap: LiveSnap; awayColor: string; homeColor: string; freshIds: string[] }) {
   const shots = snap.plays.filter(isShot).slice(-24);
@@ -108,6 +145,8 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds }: { snap: Live
   const offHome = (lastPlay?.teamId ?? last?.teamId) === snap.homeId;
   const offC = offHome ? homeColor : awayColor;
   const defC = offHome ? awayColor : homeColor;
+  const offNums = floorNumbers(snap, offHome ? snap.homeAbbr : snap.awayAbbr);
+  const defNums = floorNumbers(snap, offHome ? snap.awayAbbr : snap.homeAbbr);
   const other = [...snap.plays].reverse().slice(0, 3).find((p) => /steal|block/i.test(p.text) && freshIds.includes(p.id));
   const shooterNow = !!last && lastPlay === last;
   const sx = last ? Math.max(1.5, Math.min(48.5, last.x as number)) : 0;
@@ -118,28 +157,43 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds }: { snap: Live
     let best = Infinity;
     OFF.forEach(([x, y], i) => { const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < best) { best = d; si = i; } });
   }
+  // Ball handler between plays: the top-of-key slot.
+  const handler = si >= 0 ? si : 0;
+  const shooterName = shooterNow && last ? namedPlayer(last.text) : null;
+  const shooterNum = shooterName ? jerseyOf(snap, shooterName, offHome ? snap.homeAbbr : snap.awayAbbr) : null;
   return (
     <g className="pc-crew" data-testid="court-crew">
       {shots.filter((p) => p !== last || !shooterNow).map((p) => {
         const color = p.teamId === snap.homeId ? homeColor : awayColor;
         const x = Math.max(0.5, Math.min(49.5, p.x as number));
         const y = Math.max(0.5, Math.min(31.5, p.y as number));
-        return p.scoring ? <circle key={p.id} cx={x} cy={y} r="0.45" fill={color} opacity="0.45" /> : <path key={p.id} d={`M${x - 0.35} ${y - 0.35} l0.7 0.7 m0 -0.7 l-0.7 0.7`} stroke={color} strokeWidth="0.18" opacity="0.4" />;
+        return p.scoring ? <circle key={p.id} cx={x} cy={y} r="0.45" fill={color} opacity="0.5" /> : <path key={p.id} d={`M${x - 0.35} ${y - 0.35} l0.7 0.7 m0 -0.7 l-0.7 0.7`} stroke={color} strokeWidth="0.18" opacity="0.45" />;
       })}
-      {DEF.map(([x, y], i) => <Chibi key={"d" + i} x={x} y={y} s={1.15} color={defC} delay={i * 210} flip={x > 25} />)}
-      {OFF.map(([x, y], i) => (i === si ? null : <Chibi key={"o" + i} x={x} y={y} s={1.15} color={offC} delay={i * 190 + 90} flip={x > 25} />))}
+      {DEF.map(([x, y], i) => <JerseySprite key={"d" + i} x={x} y={y} s={1.05} color={defC} num={defNums[i]} dim delay={i * 210} />)}
+      {OFF.map(([x, y], i) => {
+        const at: [number, number] = i === si && shooterNow ? [sx, sy] : [x, y];
+        const shooter = i === si && shooterNow;
+        return <JerseySprite key={"o" + i} x={at[0]} y={at[1]} s={shooter ? 1.4 : 1.1} color={offC} num={shooter && shooterNum ? shooterNum : offNums[i]} active={i === handler} mood={shooter ? (last!.scoring ? "jump" : "sad") : "idle"} delay={i * 190 + 90} />;
+      })}
       {shooterNow && last ? (
         <g className="pc-newest" key={last.id}>
-          <Chibi x={sx} y={sy} s={1.6} color={offC} mood={last.scoring ? "jump" : "sad"} flip={sx > 25} />
-          <Tag x={sx} y={Math.max(2, sy - 6)} fs={1.7} name={namedPlayer(last.text)} hot={freshIds.includes(last.id)} color={offC} />
+          <Tag x={sx} y={Math.max(2, sy - 6.2)} fs={1.6} name={shooterName} hot={freshIds.includes(last.id)} color={offC} />
           <circle className={"pc-ball " + (last.scoring ? "pc-in" : "pc-out")} r="0.55" fill="#f97316" stroke="#000" strokeWidth="0.1" style={{ ["--fx" as string]: `${sx}px`, ["--fy" as string]: `${sy - 3}px`, ["--tx" as string]: "25px", ["--ty" as string]: "5.25px" } as React.CSSProperties} />
-          {last.scoring ? <path className="pc-net" d="M24.3 5.6 L24.6 7.2 L25 6 L25.4 7.2 L25.7 5.6" stroke="#fff" strokeWidth="0.15" fill="none" /> : null}
+          {last.scoring ? <circle className="pc-swish" cx="25" cy="5.25" r="1.2" fill="none" stroke="#f5c542" strokeWidth="0.25" /> : null}
           {freshIds.includes(last.id) ? <Burst x={sx} y={sy - 0.5} s={1} text={shotEmote(last)} color={offC} /> : null}
         </g>
       ) : null}
       {other ? <Burst x={25} y={20} s={1} text={/steal/i.test(other.text) ? "🫳 Picked" : "🚫 Rejected"} color={other.teamId === snap.homeId ? homeColor : awayColor} /> : null}
     </g>
   );
+}
+
+function jerseyOf(snap: LiveSnap, name: string, abbr: string): string | null {
+  const parts = name.replace(/\./g, ". ").trim().split(/\s+/);
+  const last = parts[parts.length - 1]?.toLowerCase().replace(/[^a-z]/g, "");
+  if (!last) return null;
+  const hits = (snap.boxes.find((b) => b.abbr === abbr)?.players ?? []).filter((p) => p.name.toLowerCase().replace(/[^a-z ]/g, "").split(" ").pop() === last && p.jersey);
+  return hits.length === 1 ? (hits[0].jersey as string) : null;
 }
 
 /** Scoring run from ESPN's posted scores: points by one side since the other last scored. */

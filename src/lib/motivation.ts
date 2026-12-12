@@ -141,7 +141,7 @@ function legCore(pick: Pick, snap: LiveSnap | null, prevValue: number | null = n
   if (!snap || state === "pre") {
     return { ...base, value: null, pace: null, toGo: null, fill: 0, tone: "flat", status: "waiting", progress: `${want} ${market}`, hype: null, final: false };
   }
-  const player = playerByName(snap.boxes, pick.subject);
+  const player = playerByName(snap.boxes, pick.subject, pick.athleteId);
   base.athleteId = player?.id ?? null;
   const pState = code ? periodState(pick.league, code, snap) : null;
   if (code && pState === "pending") {

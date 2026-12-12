@@ -22,6 +22,7 @@ import ThemeApply from "@/components/ThemeApply";
 import PageEnter from "@/components/PageEnter";
 import LazyChrome from "@/components/LazyChrome";
 import { SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
+import PortalSplash from "@/components/PortalSplash";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -67,6 +68,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: NATIVE_BOOT }} />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} ${display.variable} portal-bg antialiased`}>
+        <PortalSplash />
         <PrefsProvider>
           <LiveHubProvider>
             <SyncAgent />

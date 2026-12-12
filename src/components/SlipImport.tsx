@@ -9,7 +9,7 @@ import { checkHref, type LegInput } from "@/lib/breakdown";
 import { pickFromLeg, sportOf } from "@/lib/legPick";
 import { saveMessageClass, savePicksToLog } from "@/lib/savePicks";
 import { StatTipLine } from "@/components/StatsExtras";
-import { STAT_CHOICES, sportGroupOf, type GameRef, type ImportLeg, type SlipKind, type SlipRow } from "@/lib/slipImport";
+import { STAT_CHOICES, pickOf, sportGroupOf, type GameRef, type ImportLeg, type SlipKind, type SlipRow } from "@/lib/slipImport";
 import { trackableMarket, FANTASY_NOTE } from "@/lib/tracker";
 import { CANON_LABELS, friendlyStat, shortStat } from "@/lib/statAlias";
 import { PERIOD_LABEL, periodOf, stripPeriod, withPeriod, type PeriodCode } from "@/lib/periodStats";
@@ -26,15 +26,23 @@ const LEAGUE_CHOICES: [string, string][] = [
 
 const KIND_LABEL: Record<SlipKind, string> = { prop: "Prop", spread: "Spread", total: "Total", moneyline: "Moneyline" };
 
-/** Shrinks a photo to a JPEG data URL (max 1600px) so it uploads fast. */
+/** Max upload the reader takes (base64 chars); keep under it so a big screenshot never fails. */
+const MAX_DATA_URL = 3_900_000;
+/** Shrinks a photo to a sharp JPEG data URL (max 2400px, quality 0.9) so tiny arrows and highlighted pills stay readable. Steps down only if it would be too big to send. */
 async function shrink(file: File): Promise<string> {
   const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * scale);
-  c.height = Math.round(bmp.height * scale);
-  c.getContext("2d")?.drawImage(bmp, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.85);
+  const tries: [number, number][] = [[2400, 0.9], [2400, 0.82], [2000, 0.85], [1600, 0.85]];
+  let out = "";
+  for (const [cap, q] of tries) {
+    const scale = Math.min(1, cap / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale);
+    c.height = Math.round(bmp.height * scale);
+    c.getContext("2d")?.drawImage(bmp, 0, 0, c.width, c.height);
+    out = c.toDataURL("image/jpeg", q);
+    if (out.length <= MAX_DATA_URL) return out;
+  }
+  return out;
 }
 
 async function ocr(file: File): Promise<string> {
@@ -58,9 +66,9 @@ function localDay(iso: string | undefined): string {
 const RESULT_LABEL = { win: "W", loss: "L", push: "P" } as const;
 
 /** Tie a row to a game you picked. Props keep the printed name; sides pick the team the row names (or home). */
-function legFor(row: SlipRow, g: GameRef, side: "home" | "away"): LegInput {
-  const pick = row.selection === "Under" ? "under" : "over";
-  if (row.kind === "prop") return { league: g.league, gameId: g.id, kind: "prop", athleteName: row.subject, market: row.market, stat: statFromMarket(g.league, row.market) ?? undefined, line: row.line, pick, odds: row.odds };
+function legFor(row: SlipRow, g: GameRef, side: "home" | "away", athleteId?: string): LegInput {
+  const pick = pickOf(row.selection);
+  if (row.kind === "prop") return { league: g.league, gameId: g.id, kind: "prop", ...(athleteId ? { athleteId } : {}), athleteName: row.subject, market: row.market, stat: statFromMarket(g.league, row.market) ?? undefined, line: row.line, pick, odds: row.odds };
   if (row.kind === "total") return { league: g.league, gameId: g.id, kind: "total", line: row.line, pick, odds: row.odds };
   const team = side === "home" ? g.homeName ?? g.home : g.awayName ?? g.away;
   return row.kind === "spread"
@@ -256,7 +264,7 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
             const g = x.options?.find((o) => `${o.league}/${o.id}` === key) ?? (x.game && `${x.game.league}/${x.game.id}` === key ? x.game : null);
             if (!g) return { ...x, leg: null, game: null, result: null, issue: "Not tied to a game. Saves as a manual leg you grade.", manual: true };
             const s2 = side ?? guessSide(x.row, g);
-            return { ...x, game: g, leg: legFor(x.row, g, s2), result: null, dirty: false, manual: x.row.kind === "prop" && !trackableMarket(x.row.market, g.league), issue: g.state === "post" ? "Matched by you. A finished game grades in your Log within a couple of minutes." : null };
+            return { ...x, game: g, leg: legFor(x.row, g, s2, x.leg?.league === g.league && x.leg?.athleteId ? x.leg.athleteId : undefined), result: null, dirty: false, manual: x.row.kind === "prop" && !trackableMarket(x.row.market, g.league), issue: g.state === "post" ? "Matched by you. A finished game grades in your Log within a couple of minutes." : null };
           })
         : xs
     );
@@ -278,7 +286,7 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
               market: row.kind === "prop" ? row.market : (x.leg as LegInput).market,
               stat: row.kind === "prop" ? statFromMarket(x.game?.league ?? "", row.market) ?? undefined : (x.leg as LegInput).stat,
               line: row.line,
-              pick: row.selection === "Under" ? "under" : "over",
+              pick: pickOf(row.selection),
               odds: row.odds,
             };
             const live = row.kind !== "prop" || trackableMarket(row.market, x.game?.league);
@@ -288,7 +296,7 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
                 : row.line == null && row.kind !== "moneyline"
                   ? "Add the line."
                   : (row.kind === "prop" || row.kind === "total") && !row.selection
-                    ? "Pick over or under."
+                    ? "Pick Over or Under."
                     : !live
                       ? periodOf(row.market)
                         ? "We can’t follow this stat for one period in this sport yet, so you’ll grade this leg yourself."
@@ -312,13 +320,17 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
           team: x.row.kind === "prop" ? undefined : x.row.subject,
           market: x.row.kind === "prop" ? x.row.market : undefined,
           line: x.row.line,
-          pick: x.row.selection === "Under" ? "under" : "over",
+          pick: pickOf(x.row.selection),
           odds: x.row.odds,
         };
+  const needsSide = (x: Item) => (x.row.kind === "prop" || x.row.kind === "total") && !x.row.selection;
+  // Nothing is saved or broken down on a guessed side: every kept prop/total needs Over or Under picked.
+  const sideMissing = kept.filter(needsSide).length;
   const ready = kept;
   const dirty = items?.some((x) => x.dirty) ?? false;
 
   function breakDown() {
+    if (sideMissing) return;
     const legs = ready.map(asLeg).slice(0, 6);
     if (!legs.length) return;
     if (onBreakDown) onBreakDown(legs);
@@ -326,7 +338,7 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
   }
 
   async function track() {
-    if (!kept.length || tracking) return;
+    if (!kept.length || tracking || sideMissing) return;
     if (!(await dnbHeadsUp(kept.map((x) => ({ subject: x.row.subject, market: x.row.market, selection: x.row.selection ?? null }))))) return;
     const slipId = crypto.randomUUID();
     const amount = Number(stake);
@@ -400,7 +412,7 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
           {note ? <p className="text-xs text-zinc-500">{note}</p> : null}
           <ul className="space-y-2">
             {items.map((x, i) => (
-              <li key={i} className={"rounded-xl border p-2 " + (x.issue || !x.leg ? "border-[color:var(--gold)]/40 bg-[color:var(--gold)]/5" : "border-white/10")}>
+              <li key={i} data-side-missing={x.keep && needsSide(x) ? "1" : undefined} className={"rounded-xl border p-2 " + (x.keep && needsSide(x) ? "border-[color:var(--minus)] bg-[color:var(--minus)]/10 ring-1 ring-[color:var(--minus)]" : x.issue || !x.leg ? "border-[color:var(--gold)]/40 bg-[color:var(--gold)]/5" : "border-white/10")}>
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <label className="flex items-center gap-1.5 text-zinc-400">
                     <input type="checkbox" checked={x.keep} onChange={(e) => setItems(items.map((y, j) => (j === i ? { ...y, keep: e.target.checked } : y)))} />
@@ -479,22 +491,25 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
                   ) : null}
                   {x.row.kind === "prop" && x.row.market ? <StatTipLine market={x.row.market} /> : null}
                   {x.row.kind === "prop" || x.row.kind === "total" ? (
-                    <select
-                      className="field col-span-3 min-w-0"
-                      value={x.row.plus ? "+" : x.row.selection ?? ""}
-                      aria-label="Side"
-                      data-testid="import-side"
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        if (v === "+") edit(i, { selection: "Over", plus: true, line: x.row.line == null ? null : Number.isInteger(x.row.line) ? x.row.line - 0.5 : x.row.line });
-                        else edit(i, { selection: v === "Over" || v === "Under" ? v : null, plus: false, line: x.row.plus && x.row.line != null ? x.row.line + 0.5 : x.row.line });
-                      }}
-                    >
-                      <option value="">—</option>
-                      <option value="Over">Over</option>
-                      <option value="Under">Under</option>
-                      {x.row.kind === "prop" ? <option value="+">At least (+)</option> : null}
-                    </select>
+                    <div className="col-span-3 flex min-w-0 gap-1">
+                      <button
+                        type="button"
+                        aria-label={x.row.selection ? `Side: ${x.row.plus ? "at least" : x.row.selection}. Tap to flip` : "Pick Over or Under"}
+                        data-testid="import-side"
+                        data-side={x.row.selection ?? ""}
+                        onClick={() => {
+                          // One tap flips Over ⇄ Under; an empty side starts at Over. X+ legs flip to a plain Under.
+                          const next = x.row.selection === "Over" ? "Under" : "Over";
+                          edit(i, { selection: next, plus: false, line: x.row.plus && x.row.line != null ? x.row.line + 0.5 : x.row.line });
+                        }}
+                        className={"side-flip press min-w-0 flex-1 rounded-lg px-2 py-1.5 text-[12px] font-black " + (x.row.selection === "Over" ? "side-over" : x.row.selection === "Under" ? "side-under" : "side-none")}
+                      >
+                        {x.row.selection ? (x.row.plus ? "At least" : x.row.selection) + " ⇄" : "Over / Under?"}
+                      </button>
+                      {x.row.kind === "prop" && x.row.selection === "Over" && !x.row.plus && x.row.line != null ? (
+                        <button type="button" aria-label="Make it at least (+)" onClick={() => edit(i, { selection: "Over", plus: true, line: Number.isInteger(x.row.line!) ? x.row.line! - 0.5 : x.row.line })} className="side-flip side-none press rounded-lg px-1.5 text-[11px] font-black">+</button>
+                      ) : null}
+                    </div>
                   ) : null}
                   {x.row.kind !== "moneyline" ? (
                     <input
@@ -578,13 +593,14 @@ export default function SlipImport({ onBreakDown, compact = false, shared = null
           ) : null}
           <SlipCheck legs={kept.map(checkLegOf)} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={!ready.length} onClick={breakDown} className="rounded-xl bg-[color:var(--gold)] py-2.5 text-sm font-black text-black disabled:opacity-40">
+            <button type="button" disabled={!ready.length || sideMissing > 0} onClick={breakDown} className="rounded-xl bg-[color:var(--gold)] py-2.5 text-sm font-black text-black disabled:opacity-40">
               Break it down{ready.length ? ` (${Math.min(6, ready.length)})` : ""}
             </button>
-            <button type="button" disabled={!kept.length || tracking} onClick={() => void track()} className="rounded-xl bg-[color:var(--plus)] py-2.5 text-sm font-black text-black disabled:opacity-40">
+            <button type="button" disabled={!kept.length || tracking || sideMissing > 0} onClick={() => void track()} className="rounded-xl bg-[color:var(--plus)] py-2.5 text-sm font-black text-black disabled:opacity-40">
               {tracking ? "Saving…" : tracked && trackNote?.kind !== "err" ? "Tracked ✓" : "Track it"}
             </button>
           </div>
+          {sideMissing ? <p className="text-[12px] font-bold text-[color:var(--minus)]" role="alert" data-testid="side-missing">Pick Over or Under on {sideMissing === 1 ? "the red row" : `the ${sideMissing} red rows`} first.</p> : null}
           <p className="text-[11px] text-zinc-500">Break it down checks the numbers. Track it saves the slip to your Log and Live.</p>
           {trackNote ? (
             <p className={"text-xs " + (trackNote.kind === "err" ? "text-[color:var(--minus)]" : trackNote.kind === "ok" ? "text-[color:var(--plus)]" : "text-amber-200")} role="status">

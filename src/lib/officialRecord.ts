@@ -40,6 +40,8 @@ export type OfficialRow = {
   start: string;
   kind: OfficialKind;
   kindLabel: string;
+  /** A player prop (graded from the final box score). */
+  prop?: boolean;
 };
 
 export type OfficialTally = {
@@ -62,6 +64,8 @@ export type OfficialBoard = {
   last30: OfficialTally;
   byKind: OfficialBreakdown[];
   bySport: OfficialBreakdown[];
+  /** Player props only: Portal Juice's overall prop hit rate, graded from real finals. */
+  props: OfficialTally;
 };
 
 const RESULT: Record<string, OfficialResult> = { win: "win", loss: "loss", push: "push", hit: "win", miss: "loss" };
@@ -164,6 +168,11 @@ export function rowFromVip(p: VipPick): OfficialRow | null {
   const result = normalizeResult(p.result);
   if (!result) return null;
   const odds = p.odds == null ? null : toAmerican(p.odds);
+  const row = finishVip(p, odds, result);
+  return row ? { ...row, prop: p.kind === "prop" } : row;
+}
+
+function finishVip(p: VipPick, odds: number | null, result: OfficialResult) {
   return finish({
     id: `vip:${p.id}`,
     date: p.date,
@@ -234,5 +243,6 @@ export function buildOfficialBoard(rows: OfficialRow[], now = Date.now()): Offic
     last30: officialTally(visible.filter((r) => inLastDays(r, 30, now))),
     byKind: group(visible, (r) => r.kind, (r) => r.kindLabel),
     bySport: group(visible, (r) => r.sport, (r) => r.sport),
+    props: officialTally(visible.filter((r) => r.prop)),
   };
 }

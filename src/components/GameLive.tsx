@@ -35,9 +35,13 @@ import { questDone } from "@/lib/questStore";
 import { LiveNotes } from "@/components/Notes";
 import { LeadShockwave, leadFlip, LineMoveTags, PitcherFatigue, RedZoneAlarm, WinStrip, type Shock } from "@/components/GameUpgrades";
 import Mark from "@/components/Mark";
+import { MineChip } from "@/components/MineChip";
+import { sportIcon } from "@/lib/sportIcon";
+import GameChatHud from "@/components/GameChatHud";
 import { BetsDock, MomentBadge, TaggedText, YourPlayersProvider, useGameLegList, useYourPlayers } from "@/components/YourPlayers";
 import { mentions, shortName } from "@/lib/yourPlayers";
 import { isBehind, type LivePlay, type LiveSnap } from "@/lib/live";
+import { mergeSlim } from "@/lib/liveSlim";
 import { POLL_ERROR_MS, pollDelay, usePoll } from "@/components/usePoll";
 import {
   currentDrive,
@@ -248,12 +252,24 @@ export default function GameLive({
   const vizApi = useMemo(() => ({ replay: (p: LivePlay) => setVizQ([p]), current: vizNow?.id ?? null }), [vizNow]);
 
   const etagRef = useRef<string | null>(null);
+  const fullRef = useRef(false);
+  useEffect(() => {
+    fullRef.current = full;
+  }, [full]);
+  const slimTag = useRef<boolean>(false);
   usePoll(async (signal) => {
-    const res = await fetch("/api/live/" + league + "/" + id, { cache: "no-store", signal, headers: etagRef.current ? { "if-none-match": etagRef.current } : undefined });
+    // Full screen on a live game with a full copy in hand: poll the slim feed and fold it in (smaller, faster).
+    const slim = fullRef.current && lastSnap.current?.state === "in" && lastSnap.current.plays.length > 0;
+    if (slim !== slimTag.current) {
+      etagRef.current = null;
+      slimTag.current = slim;
+    }
+    const res = await fetch("/api/live/" + league + "/" + id + (slim ? "?slim=1" : ""), { cache: "no-store", signal, headers: etagRef.current ? { "if-none-match": etagRef.current } : undefined });
     if (res.status === 304) return pollDelay(lastSnap.current?.state);
     if (!res.ok) return POLL_ERROR_MS;
     etagRef.current = res.headers.get("etag");
-    const data = (await res.json()) as LiveSnap;
+    const raw = (await res.json()) as LiveSnap;
+    const data = slim && lastSnap.current ? mergeSlim(lastSnap.current, raw) : raw;
     // An older copy can come back from a different edge. Never step the game backwards.
     if (isBehind(data, lastSnap.current)) return pollDelay(lastSnap.current?.state);
     lastSnap.current = data;
@@ -366,6 +382,7 @@ export default function GameLive({
               {pop.text}
             </span>
           ) : null}
+          <div className="relative">
           <Hero
             league={league}
             snap={snap}
@@ -384,11 +401,13 @@ export default function GameLive({
             onVizDone={vizDone}
             pop={popPlay && !vizNow ? <PlayPop play={popPlay} color={teamColor(snap, popPlay.teamId, awayColor, homeColor)} icon={ICON[playKind(popPlay)]} /> : null}
           />
+          </div>
           {live && live.plays.length > 0 ? (
             <button type="button" onClick={() => setFull(true)} className="bc-enter press mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-black" data-testid="bc-enter">
               ⛶ Full-screen play-by-play <span className="text-[11px] font-semibold text-zinc-400">scrub every play</span>
             </button>
           ) : null}
+          {live && live.state === "in" ? <GameChatHud league={league} id={id} variant="page" /> : null}
           <MineChip league={league} play={vizNow} />
           {snap ? <RunMeter snap={snap} awayColor={awayColor} homeColor={homeColor} /> : null}
           <GameFeel league={league} snap={snap} awayColor={awayColor} homeColor={homeColor} />
@@ -522,9 +541,9 @@ function BugSide({ league, snap, side, fallback, color, bump }: { league: string
       ) : null}
       <div>
         <div className={"flex items-center gap-1 text-xs font-black tracking-wider " + (right ? "justify-end" : "")} style={{ color }}>
-          {right && (ball || atBat) ? <span title={ball ? "Ball" : "At bat"}>{ball ? "🏈" : "⚾"}</span> : null}
+          {right && (ball || atBat) ? <span title={ball ? "Ball" : "At bat"}>{sportIcon(league)}</span> : null}
           {abbr}
-          {!right && (ball || atBat) ? <span title={ball ? "Ball" : "At bat"}>{ball ? "🏈" : "⚾"}</span> : null}
+          {!right && (ball || atBat) ? <span title={ball ? "Ball" : "At bat"}>{sportIcon(league)}</span> : null}
         </div>
         <span key={side + bump} className={"tv-score " + (bump ? "score-roll" : "")} style={{ ["--flash" as string]: color } as React.CSSProperties}>
           {score}
@@ -683,7 +702,7 @@ function Surface({
 }) {
   if (league === "nfl" || league === "ncaaf") return <Field snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} portrait={portrait}>{children}</Field>;
   if (league === "nba" || league === "wnba" || league === "ncaam" || league === "ncaaw")
-    return <Court snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds}>{children}</Court>;
+    return <Court snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} tall={portrait}>{children}</Court>;
   if (league === "nhl") return <Rink snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds}>{children}</Rink>;
   if (league === "mlb") return <Diamond snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds}>{children}</Diamond>;
   return <Pitch snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds}>{children}</Pitch>;
@@ -907,31 +926,70 @@ function Court({
   awayColor,
   homeColor,
   freshIds,
+  tall = false,
   children,
 }: {
   snap: LiveSnap;
   awayColor: string;
   homeColor: string;
   freshIds: string[];
+  /** Portrait full screen: the whole half court down to the center line, so the court fills the column. */
+  tall?: boolean;
   children?: React.ReactNode;
 }) {
-  const line = "rgba(255,255,255,0.4)";
+  const H = tall ? 47 : 32;
+  const vb = { x: -1.5, y: -1.5, w: 53, h: H + 3 };
+  const neon = "rgba(255,255,255,0.78)";
+  const planks = Array.from({ length: 12 }, (_, i) => i * 4.2 + 0.5);
   return (
-    <svg viewBox="-1 -1 52 34" preserveAspectRatio="xMidYMax meet" aria-label="Shot chart">
+    <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio={tall ? "xMidYMin meet" : "xMidYMid meet"} aria-label="Court" data-court={tall ? "tall" : "wide"}>
       <defs>
-        <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#3a2a1a" />
-          <stop offset="1" stopColor="#1b130c" />
+        <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#6b4424" />
+          <stop offset="0.45" stopColor="#8a5a2f" />
+          <stop offset="1" stopColor="#4a2d17" />
         </linearGradient>
+        <radialGradient id="court-light" cx="50%" cy="22%" r="75%">
+          <stop offset="0" stopColor="#fff3d6" stopOpacity="0.32" />
+          <stop offset="0.55" stopColor="#fff3d6" stopOpacity="0.05" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.45" />
+        </radialGradient>
+        <linearGradient id="paint" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={homeColor} stopOpacity="0.7" />
+          <stop offset="1" stopColor={homeColor} stopOpacity="0.35" />
+        </linearGradient>
+        <filter id="neon-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="0.35" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
       </defs>
-      <CamStage vb={{ x: -1, y: -1, w: 52, h: 34 }}>
-      <rect x="0" y="0" width="50" height="32" fill="url(#wood)" rx="0.6" />
-      <rect x="17" y="0" width="16" height="19" fill="color-mix(in srgb, var(--home) 30%, transparent)" stroke={line} strokeWidth="0.2" />
-      <circle cx="25" cy="19" r="6" fill="none" stroke={line} strokeWidth="0.2" />
-      <path d="M3 0 V14 A23.75 23.75 0 0 0 47 14 V0" fill="none" stroke={line} strokeWidth="0.25" />
-      <line x1="22" y1="4" x2="28" y2="4" stroke="#fff" strokeWidth="0.3" />
-      <circle cx="25" cy="5.25" r="0.75" fill="none" stroke="#f97316" strokeWidth="0.3" />
-      <path d="M19 32 A6 6 0 0 1 31 32" fill="none" stroke={line} strokeWidth="0.2" />
+      <CamStage vb={vb}>
+      <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill="#120a24" />
+      <rect x="0" y="0" width="50" height={H} fill="url(#wood)" rx="0.4" />
+      {planks.map((x) => <line key={x} x1={x} y1="0" x2={x} y2={H} stroke="rgba(0,0,0,0.16)" strokeWidth="0.12" />)}
+      {planks.map((x, i) => <line key={"s" + x} x1={x + 2.1} y1={(i * 7.3) % H} x2={x + 2.1} y2={((i * 7.3) % H) + 5} stroke="rgba(255,236,200,0.08)" strokeWidth="0.1" />)}
+      <rect x="0" y="0" width="50" height={H} fill="url(#court-light)" />
+      <g filter="url(#neon-glow)">
+        <rect x="0.15" y="0.15" width="49.7" height={H - 0.3} fill="none" stroke={neon} strokeWidth="0.3" />
+        <rect x="17" y="0" width="16" height="19" fill="url(#paint)" stroke={neon} strokeWidth="0.25" />
+        <circle cx="25" cy="19" r="6" fill="none" stroke={neon} strokeWidth="0.25" />
+        <path d="M21 5.25 A4 4 0 0 0 29 5.25" fill="none" stroke={neon} strokeWidth="0.2" />
+        <path d="M3 0 V14 A23.75 23.75 0 0 0 47 14 V0" fill="none" stroke="#38e8ff" strokeWidth="0.4" style={{ filter: "drop-shadow(0 0 0.8px #38e8ff)" }} />
+        {tall ? (
+          <>
+            <line x1="0" y1={H} x2="50" y2={H} stroke={neon} strokeWidth="0.35" />
+            <path d={`M19 ${H} A6 6 0 0 1 31 ${H}`} fill="none" stroke={neon} strokeWidth="0.25" />
+            <path d={`M23 ${H} A2 2 0 0 1 27 ${H}`} fill={homeColor} fillOpacity="0.5" stroke={neon} strokeWidth="0.2" />
+          </>
+        ) : (
+          <path d="M19 32 A6 6 0 0 1 31 32" fill="none" stroke={neon} strokeWidth="0.2" />
+        )}
+      </g>
+      {/* Backboard, glowing rim and net */}
+      <rect x="22" y="3.6" width="6" height="0.5" rx="0.15" fill="#e8f6ff" style={{ filter: "drop-shadow(0 0 0.6px #fff)" }} />
+      <line x1="25" y1="4.1" x2="25" y2="4.5" stroke="#e8f6ff" strokeWidth="0.25" />
+      <path d="M24.3 5.6 L24.6 7 L25 6.1 L25.4 7 L25.7 5.6" stroke="rgba(255,255,255,0.85)" strokeWidth="0.12" fill="none" />
+      <circle cx="25" cy="5.25" r="0.75" fill="none" stroke="#ff7a1a" strokeWidth="0.32" className="court-rim" style={{ filter: "drop-shadow(0 0 0.7px #ff7a1a)" }} />
       <CourtCrew snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} />
       {children}
       </CamStage>
@@ -1289,53 +1347,6 @@ function GameFeel({ league, snap, awayColor, homeColor }: { league: string; snap
         ) : null}
       </div>
     </>
-  );
-}
-
-/**
- * Your player was in the play just drawn: their leg, ticking. "Kupp 64/70.5 rec yds +12".
- * Gold level-up and HIT when the leg clears; a red glitch when the play hurt it (an Under moving up, a miss).
- */
-function MineChip({ league, play }: { league: string; play: LivePlay | null }) {
-  const legs = useGameLegList();
-  const last = useRef<Map<string, number>>(new Map());
-  const shown = useRef<string | null>(null);
-  const leg = play ? legs.find((l) => mentions(play.text, l.name)) ?? null : null;
-  const [chip, setChip] = useState<{ id: string; text: string; gain: number | null; hit: boolean; hurt: boolean; face: string | null } | null>(null);
-  useEffect(() => {
-    // Remember every leg's value so the next play can show what it added.
-    for (const l of legs) if (l.value !== null && !last.current.has(l.pickId)) last.current.set(l.pickId, l.value);
-  }, [legs]);
-  useEffect(() => {
-    if (!play || !leg || shown.current === play.id) return;
-    shown.current = play.id;
-    const before = last.current.get(leg.pickId);
-    const gain = leg.value !== null && before !== undefined ? leg.value - before : null;
-    if (leg.value !== null) last.current.set(leg.pickId, leg.value);
-    const short = shortName(leg.name);
-    const lineText = leg.lineText ?? String(leg.line);
-    const stat = leg.market.replace(/receiving/i, "rec").replace(/rushing/i, "rush").replace(/passing/i, "pass").replace(/yards/i, "yds").toLowerCase();
-    const hit = leg.status === "cleared";
-    const hurt = leg.status === "missed" || (leg.side === "Under" && (gain ?? 0) > 0) || (!!play.turnover && leg.side === "Over");
-    setChip({ id: play.id, text: `${short} ${leg.value ?? "–"}/${lineText} ${stat}`, gain: gain && gain !== 0 ? gain : null, hit, hurt, face: headshotFor(league, leg.athleteId) });
-    const t = setTimeout(() => setChip((c) => (c?.id === play.id ? null : c)), 4200);
-    return () => clearTimeout(t);
-  }, [play, leg, league]);
-  if (!chip) return null;
-  return (
-    <div className="mt-2 flex justify-center" aria-live="polite">
-      <span key={chip.id} className={"mine-chip" + (chip.hit ? " hit" : chip.hurt ? " hurt" : "")} data-testid="mine-chip">
-        {chip.face ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={chip.face} alt="" referrerPolicy="no-referrer" />
-        ) : (
-          <span className="mine-dot" />
-        )}
-        <span className="tabular">{chip.text}</span>
-        {chip.gain !== null ? <span className={"tabular " + (chip.hurt ? "text-[color:var(--minus)]" : "gain")}>{chip.gain > 0 ? "+" : ""}{chip.gain}</span> : null}
-        {chip.hit ? <span className="hit-tag">HIT</span> : null}
-      </span>
-    </div>
   );
 }
 

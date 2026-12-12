@@ -135,4 +135,6 @@ export type Pick = {
   source?: "booksync";
   /** SharpSports betSlip id (dedupe key). */
   syncId?: string;
+  /** ESPN athlete id matched at import, so live stats find the player even when the slip printed "J. Chase". */
+  athleteId?: string;
 };

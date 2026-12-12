@@ -14,6 +14,28 @@ const liveTrackable = (market: string, league?: string) => trackableMarket(marke
 
 export type SlipKind = "prop" | "spread" | "total" | "moneyline";
 
+/** Leg side from the confirmed selection. Missing stays missing: never a silent Over. */
+export const pickOf = (sel: "Over" | "Under" | null | undefined): "over" | "under" | undefined => (sel === "Under" ? "under" : sel === "Over" ? "over" : undefined);
+
+/**
+ * A side as a reader printed it ("More", "↑ Higher", "Less ↓", "O", "Yes") → Over / Under. Arrows and words
+ * that disagree, or anything unclear, give null so the row asks you to pick.
+ */
+export function normalizeSide(raw: unknown): "Over" | "Under" | null {
+  if (typeof raw !== "string") return null;
+  const t = raw.trim().toLowerCase();
+  if (!t) return null;
+  const up = /[↑⬆▲⇧🔼]/.test(t);
+  const down = /[↓⬇▼⇩🔽]/.test(t);
+  const w = t.replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  const overW = /^(over|more|higher|yes|o|over \d.*|o \d.*)$/.test(w) || /\b(over|more|higher)\b/.test(w);
+  const underW = /^(under|less|lower|fewer|no|u)$/.test(w) || /\b(under|less|lower|fewer)\b/.test(w);
+  const word = overW && !underW ? "Over" : underW && !overW ? "Under" : null;
+  const arrow = up && !down ? "Over" : down && !up ? "Under" : null;
+  if (word && arrow && word !== arrow) return null;
+  return word ?? arrow;
+}
+
 export type SlipRow = {
   subject: string;
   market: string;
@@ -665,8 +687,8 @@ export function matchRow(row: SlipRow, games: SlateGame[], player: FoundPlayer |
       if (!g) return { row, leg: null, game: null, manual: true, issue: "The slip says this is settled, but no finished game fits. Match it below, or save it as a manual leg.", options: gameOptions(row, games, now) };
       const side = tennis.find((t) => t.game === g)?.side ?? "home";
       const who = side === "home" ? g.home : g.away;
-      const leg: LegInput = { league: g.league, gameId: g.id, kind: "prop", athleteId: who.id, athleteName: who.name, market: row.market, line: row.line, pick: row.selection === "Under" ? "under" : "over", odds };
-      const issue = !row.market ? "Pick the stat." : row.line == null ? "Add the line." : !row.selection ? "Pick over or under." : null;
+      const leg: LegInput = { league: g.league, gameId: g.id, kind: "prop", athleteId: who.id, athleteName: who.name, market: row.market, line: row.line, pick: pickOf(row.selection), odds };
+      const issue = !row.market ? "Pick the stat." : row.line == null ? "Add the line." : !row.selection ? "Pick Over or Under." : null;
       return { row, leg, game: gameRef(g), issue, manual: true };
     }
     if (!player) return { row, leg: null, game: null, manual: true, issue: "Player not found in games from the last two weeks or the next two. Match it below, or save it as a manual leg.", options: gameOptions(row, games, now) };
@@ -688,7 +710,7 @@ export function matchRow(row: SlipRow, games: SlateGame[], player: FoundPlayer |
       market: row.market,
       stat: stat ?? undefined,
       line: row.line,
-      pick: row.selection === "Under" ? "under" : "over",
+      pick: pickOf(row.selection),
       odds,
     };
     const tracked = row.market && liveTrackable(row.market, g.league);
@@ -697,7 +719,7 @@ export function matchRow(row: SlipRow, games: SlateGame[], player: FoundPlayer |
       : row.line == null
         ? "Add the line."
         : !row.selection
-          ? "Pick over or under."
+          ? "Pick Over or Under."
           : !tracked
             ? notTrackableReason(row.market, g.league)
               ? `${notTrackableReason(row.market, g.league)!.label} can’t be followed live: ${notTrackableReason(row.market, g.league)!.reason}. You’ll grade this leg yourself.`
@@ -717,9 +739,9 @@ export function matchRow(row: SlipRow, games: SlateGame[], player: FoundPlayer |
     if (!g) return { row, leg: null, game: null, issue: twoNamed ? "That matchup is not in games from the last two weeks or the next two. Match it below." : "Which game? Match it below.", options: gameOptions(row, games, now) };
     return {
       row,
-      leg: { league: g.league, gameId: g.id, kind: "total", pick: row.selection === "Under" ? "under" : "over", line: row.line, odds },
+      leg: { league: g.league, gameId: g.id, kind: "total", pick: pickOf(row.selection), line: row.line, odds },
       game: gameRef(g),
-      issue: row.line == null ? "Add the line." : !row.selection ? "Pick over or under." : !bothAll.length ? "Only one team named. Check the game." : null,
+      issue: row.line == null ? "Add the line." : !row.selection ? "Pick Over or Under." : !bothAll.length ? "Only one team named. Check the game." : null,
     };
   }
   // Spread or moneyline. Tennis: a player to win, against the opponent printed on the slip.

@@ -41,3 +41,17 @@ export function parseBatch(raw: string | null): { league: string; id: string }[]
   }
   return out;
 }
+
+/**
+ * Fold a slim poll into the full snapshot the client already holds: newer plays append by id, everything
+ * the slim copy dropped (older plays, drives, the win line, shot maps) is kept from before. Pure.
+ */
+export function mergeSlim(prev: LiveSnap, slim: LiveSnap): LiveSnap {
+  const have = new Set(prev.plays.map((p) => p.id));
+  const add = slim.plays.filter((p) => !have.has(p.id));
+  const plays = add.length ? [...prev.plays, ...add] : prev.plays;
+  const drives = slim.drives.length ? [...prev.drives.filter((d) => !slim.drives.some((s) => s.id === d.id)), ...slim.drives] : prev.drives;
+  const lastWin = slim.win[slim.win.length - 1];
+  const win = lastWin !== undefined && prev.win[prev.win.length - 1] !== lastWin ? [...prev.win, lastWin] : prev.win;
+  return { ...prev, ...slim, plays, drives, win, winIds: prev.winIds, winMarks: prev.winMarks, shots: prev.shots, keyPlays: prev.keyPlays, subLog: prev.subLog, atBat: slim.atBat ?? prev.atBat };
+}

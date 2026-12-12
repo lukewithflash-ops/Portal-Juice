@@ -74,7 +74,7 @@ function nick(name: string) {
 
 function PriceBlock({ price, home, away }: { price: Price; home: string; away: string }) {
   return (
-    <div className="mt-3">
+    <div className="web-only mt-3">
       {price.total !== null ? (
         <div className="flex items-end justify-between gap-3">
           <div>
@@ -214,7 +214,7 @@ export default function GameTile({
         (game.price ? (
           <PriceBlock price={game.price} home={game.home.abbr} away={game.away.abbr} />
         ) : game.state === "post" ? null : (
-          <p className="mt-3 text-sm text-zinc-400">No total, spread, or moneyline from ESPN yet.</p>
+          <p className="web-only mt-3 text-sm text-zinc-400">No total, spread, or moneyline from ESPN yet.</p>
         ))}
 
       {moved && (

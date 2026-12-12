@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { FOOTER_LINE } from "@/lib/site";
 import { APP_STORE_URL, appStoreLive } from "@/lib/appStore";
+import { ByPortal } from "@/components/PortalSplash";
 
 export default function SiteFooter() {
   return (
     <footer className="border-t border-purple-500/15 px-4 py-8 text-center text-xs text-zinc-500">
+      <p className="mb-2"><ByPortal /></p>
       <p>
         <span className="web-only">{FOOTER_LINE}</span>
         <span className="native-only">For entertainment and info. Portal Juice is not a book and does not take the other side.</span>

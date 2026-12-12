@@ -58,7 +58,7 @@ export function useHit(req: HitReq | null): HitRes | undefined {
   return req ? res : undefined;
 }
 
-/** "8/10" chip, colored by heat. Loads when it scrolls into view. */
+/** "80% · 8/10" chip, colored by heat. Loads when it scrolls into view. */
 export default function HitChip({ req, onRate }: { req: HitReq | null; onRate?: (rate: number | null) => void }) {
   const box = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(false);
@@ -78,7 +78,12 @@ export default function HitChip({ req, onRate }: { req: HitReq | null; onRate?: 
   const title = r?.games.length ? `Last ${r.n}: ${r.games.map((g) => g.v).join(", ")} vs line ${req.line}` : "Last 10 games from ESPN game logs";
   return (
     <span ref={box} className="hit-chip tabular" data-testid="hit-chip" title={title} style={rate != null ? ({ "--heat": heatColor(rate) } as React.CSSProperties) : undefined} aria-label={r && r.n ? `Cleared ${r.hits} of last ${r.n}` : "Hit rate loading"}>
-      {r === undefined ? "…" : r && r.n ? `${r.hits}/${r.n}` : "—"}
+      {r === undefined ? "…" : r && r.n ? (
+        <>
+          <b className="hit-pct">{Math.round((r.hits / r.n) * 100)}%</b>
+          <span className="hit-frac">{r.hits}/{r.n}</span>
+        </>
+      ) : "—"}
     </span>
   );
 }

@@ -38,5 +38,6 @@ export function pickFromLeg(
     market,
     selection: leg.kind === "prop" || leg.kind === "total" ? (leg.pick === "under" ? "Under" : "Over") : null,
     slipId: extra.slipId,
+    ...(leg.kind === "prop" && leg.athleteId ? { athleteId: leg.athleteId } : {}),
   };
 }

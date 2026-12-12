@@ -8,6 +8,7 @@ import Milestones from "@/components/Milestones";
 import { NoteTag } from "@/components/Notes";
 import { OddsText } from "@/components/Prefs";
 import HitChip, { heatColor } from "@/components/HitChip";
+import PropRecordPill from "@/components/PropRecordPill";
 import { checkHref, statFromMarket, STAT_OPTIONS } from "@/lib/breakdown";
 import { gameRoute } from "@/lib/gameRoute";
 import { matchupKey } from "@/lib/notesCore";
@@ -115,6 +116,7 @@ export default function PropsBoard({ groups }: { groups: PropsGroup[] }) {
   return (
     <>
       {sheet ? <PropSheet prop={sheet} onClose={closeSheet} /> : null}
+      <PropRecordPill />
       <div className="mb-4 space-y-2" data-testid="heat-filters">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="League">
           {["all", ...leagues].map((l) => (

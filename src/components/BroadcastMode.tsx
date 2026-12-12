@@ -12,8 +12,19 @@ import { dwellFor, groupPlays, markStarts } from "@/lib/broadcast";
 import BoxScore from "@/components/BoxScore";
 import { BetsDock } from "@/components/YourPlayers";
 import { openGameChat, useGameChatUnread } from "@/components/GameChatDock";
+import GameChatHud from "@/components/GameChatHud";
+import { SoundToggle } from "@/components/Emotes";
+import { MineChip } from "@/components/MineChip";
+import { useGameLegList } from "@/components/YourPlayers";
+import { sportIcon } from "@/lib/sportIcon";
+import { vizFor } from "@/lib/playViz";
+import { calloutFor, periodShort } from "@/lib/broadcast";
+import { pickEmote, playSound } from "@/lib/emotes";
+import { playKind } from "@/lib/tracker";
 
 const noSub = () => () => {};
+/** Live dwell per play while following the game (replay and scrubbing keep the full 2.3s+). */
+const LIVE_DWELL = 1600;
 const subPortrait = (cb: () => void) => {
   const m = window.matchMedia("(max-aspect-ratio: 1/1)");
   m.addEventListener("change", cb);
@@ -45,6 +56,8 @@ export default function BroadcastMode({
   const [playing, setPlaying] = useState(true);
   const [fast, setFast] = useState(false);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
+  // Following live: new plays snap straight to the newest one instead of queueing behind at replay speed.
+  const [follow, setFollow] = useState(true);
   const mounted = useSyncExternalStore(noSub, () => true, () => false);
   const unread = useGameChatUnread();
   const portrait = useSyncExternalStore(subPortrait, isPortrait, () => true);
@@ -69,15 +82,49 @@ export default function BroadcastMode({
   // Play: step forward when the play's animation has had its time. New plays from the feed simply extend the timeline.
   useEffect(() => {
     if (!playing || cur >= N || !play) return;
-    const t = setTimeout(() => setIdx((i) => Math.min(i + 1, N)), dwellFor(play, snap, league) / (fast ? 2 : 1));
+    if (follow && N - cur > 1) {
+      setIdx(N);
+      return;
+    }
+    const base = dwellFor(play, snap, league);
+    const ms = follow ? Math.min(LIVE_DWELL, base) : base;
+    const t = setTimeout(() => setIdx((i) => Math.min(i + 1, N)), ms / (fast ? 2 : 1));
     return () => clearTimeout(t);
-  }, [playing, cur, N, play, snap, league, fast]);
+  }, [playing, cur, N, play, snap, league, fast, follow]);
 
-  const pause = useCallback(() => setPlaying(false), []);
-  const step = useCallback((d: number) => { setPlaying(false); setIdx((i) => Math.min(Math.max(1, i + d), Math.max(1, N))); }, [N]);
-  const goLive = useCallback(() => { setIdx(Math.max(1, N)); setPlaying(true); }, [N]);
+  // Big plays: neon edge flash, a cinema callout (when the drawing has none of its own) and the arcade sound.
+  const [fx, setFx] = useState<{ n: number; color: string; text: string | null; sub: string | null } | null>(null);
+  const prevShown = useRef<{ i: number; away: string | null; home: string | null } | null>(null);
+  useEffect(() => {
+    const prev = prevShown.current;
+    prevShown.current = { i: shown, away: snap.awayScore, home: snap.homeScore };
+    if (!prev || !play || shown !== prev.i + 1) return;
+    const d0 = Number(prev.home ?? 0) - Number(prev.away ?? 0);
+    const d1 = Number(snap.homeScore ?? 0) - Number(snap.awayScore ?? 0);
+    const flip = d0 !== 0 && d1 !== 0 && Math.sign(d0) !== Math.sign(d1);
+    const kind = playKind(play);
+    const big = flip || ["td", "three", "dunk", "sack", "pick", "turnover", "goal", "block", "steal"].includes(kind) || (league === "mlb" && /homered|home run/i.test(play.text));
+    if (!big) return;
+    const spec = vizFor(play, snap, league);
+    const drawn = spec ? calloutFor(spec) : null;
+    const side = play.teamId === live.homeId ? "home" : "away";
+    const color = side === "home" ? homeColor : awayColor;
+    const words: Record<string, string> = { td: "TOUCHDOWN", three: "FROM DEEP", dunk: "SLAM", sack: "SACK", pick: "PICKED OFF", turnover: "TURNOVER", goal: "GOAL", block: "REJECTED", steal: "STEAL" };
+    const text = flip ? "LEAD CHANGE" : drawn ? null : words[kind] ?? "BIG PLAY";
+    const sub = flip ? (d1 > 0 ? live.homeAbbr : live.awayAbbr) + " in front" : null;
+    setFx((f) => ({ n: (f?.n ?? 0) + 1, color: flip ? (d1 > 0 ? homeColor : awayColor) : color, text, sub }));
+    const e = pickEmote(league, [play], null, snap);
+    if (e) playSound(e.kind);
+    const t = setTimeout(() => setFx((f) => (f && f.text === text ? null : f)), 1800);
+    return () => clearTimeout(t);
+  }, [shown, play, snap, league, live.homeId, live.homeAbbr, live.awayAbbr, homeColor, awayColor]);
+
+  const pause = useCallback(() => { setPlaying(false); setFollow(false); }, []);
+  const step = useCallback((d: number) => { setPlaying(false); setFollow(false); setIdx((i) => Math.min(Math.max(1, i + d), Math.max(1, N))); }, [N]);
+  const goLive = useCallback(() => { setIdx(Math.max(1, N)); setPlaying(true); setFollow(true); }, [N]);
   const skip = useCallback((dir: 1 | -1) => {
     setPlaying(false);
+    setFollow(false);
     setIdx((i) => {
       const c = Math.min(i, N);
       if (dir < 0) return [...starts].reverse().find((s) => s < c) ?? 1;
@@ -94,7 +141,7 @@ export default function BroadcastMode({
       }
       else if (e.key === "ArrowLeft") step(-1);
       else if (e.key === "ArrowRight") step(1);
-      else if (e.key === " ") { e.preventDefault(); setPlaying((v) => !v); }
+      else if (e.key === " ") { e.preventDefault(); setPlaying((v) => !v); setFollow(false); }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
@@ -104,6 +151,7 @@ export default function BroadcastMode({
   const state = atLive ? (live.state === "in" ? "LIVE" : live.state === "post" ? "FINAL" : "LIVE") : "REPLAY";
   const poss = snap.situation?.teamId ?? play?.teamId ?? null;
   const vars = { ["--away" as string]: awayColor, ["--home" as string]: homeColor } as React.CSSProperties;
+  const ballIcon = sportIcon(league);
   const clockText = play ? `${/^\d+$/.test(play.period) ? "P" + play.period : play.period} ${play.clock}`.trim() : "";
 
   if (!mounted) return null;
@@ -117,19 +165,33 @@ export default function BroadcastMode({
           {state === "LIVE" ? "● " : ""}{state}
         </span>
         <span className="tabular min-w-0 flex-1 truncate text-center text-[12px] font-bold text-zinc-300">{clockText}</span>
+        <span className="bc-sound" data-testid="bc-sound"><SoundToggle /></span>
         <button type="button" onClick={() => setFast((v) => !v)} className="bc-chip press rounded-full px-2.5 py-1 text-[12px] font-black" aria-pressed={fast} aria-label="Playback speed">{fast ? "2×" : "1×"}</button>
       </div>
 
       <div className="bc-score mx-3 mt-1 grid flex-none grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl px-3 py-1.5" data-testid="bc-score">
-        <Side abbr={live.awayAbbr} score={snap.awayScore} color={awayColor} ball={poss === live.awayId} align="left" />
+        <Side abbr={live.awayAbbr} score={snap.awayScore} color={awayColor} ball={poss === live.awayId} icon={ballIcon} align="left" />
         <span className="text-[11px] font-black uppercase tracking-widest text-zinc-500">{football ? "" : clockText}</span>
-        <Side abbr={live.homeAbbr} score={snap.homeScore} color={homeColor} ball={poss === live.homeId} align="right" />
+        <Side abbr={live.homeAbbr} score={snap.homeScore} color={homeColor} ball={poss === live.homeId} icon={ballIcon} align="right" />
+      </div>
+      <div className="bc-pulse mx-3 mt-1 flex-none" data-testid="bc-pulse">
+        <WinPulse win={snap.win} awayAbbr={live.awayAbbr} homeAbbr={live.homeAbbr} awayColor={awayColor} homeColor={homeColor} />
+        <SquadSweat />
       </div>
 
       <div className="bc-stage flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="bc-surface relative min-h-0 min-w-0" data-testid="bc-surface">
           {play ? renderSurface(snap, play, portrait) : <p className="pt-10 text-center text-sm text-zinc-400">Waiting on the first play from ESPN.</p>}
         </div>
+        {fx ? <div key={"edge" + fx.n} className="bc-edge" style={{ ["--edge" as string]: fx.color } as React.CSSProperties} aria-hidden /> : null}
+        {fx?.text ? (
+          <div key={"co" + fx.n} className="bc-callout" style={{ ["--team" as string]: fx.color } as React.CSSProperties} role="status" data-testid="bc-callout">
+            <b>{fx.text}</b>
+            {fx.sub ? <span>{fx.sub}</span> : null}
+          </div>
+        ) : null}
+        <div className="bc-mine"><MineChip league={league} play={play} /></div>
+        <GameChatHud league={league} id={id} variant="stage" />
       </div>
       {play ? (
         <div className="bc-info mx-3 mt-1.5 flex-none">
@@ -176,11 +238,11 @@ export default function BroadcastMode({
       </div>
 
       <div className="bc-bar mx-3 flex flex-none items-center justify-between gap-1.5 pb-1">
-        <Btn label="Previous drive" onClick={() => skip(-1)} disabled={cur <= 1}>⏮</Btn>
-        <Btn label="Back one play" onClick={() => step(-1)} disabled={cur <= 1}>◀</Btn>
-        <Btn label={playing ? "Pause" : "Play"} big onClick={() => setPlaying((v) => !v)} testid="bc-play">{playing && !atLive ? "⏸" : atLive && playing ? "●" : "▶"}</Btn>
-        <Btn label="Forward one play" onClick={() => step(1)} disabled={atLive}>▶</Btn>
-        <Btn label="Next drive" onClick={() => skip(1)} disabled={atLive}>⏭</Btn>
+        <Btn label={football ? "Previous drive" : "Previous period"} onClick={() => skip(-1)} disabled={cur <= 1}><SkipIcon dir={-1} /></Btn>
+        <Btn label="Back one play" onClick={() => step(-1)} disabled={cur <= 1}><StepIcon dir={-1} /></Btn>
+        <Btn label={playing ? "Pause" : "Play"} big onClick={() => { setPlaying((v) => !v); if (playing) setFollow(false); }} testid="bc-play">{playing ? <PauseIcon /> : <PlayIcon />}</Btn>
+        <Btn label="Forward one play" onClick={() => step(1)} disabled={atLive}><StepIcon dir={1} /></Btn>
+        <Btn label={football ? "Next drive" : "Next period"} onClick={() => skip(1)} disabled={atLive}><SkipIcon dir={1} /></Btn>
         <button type="button" onClick={goLive} disabled={atLive && playing} className="bc-live-btn press rounded-full px-3 py-2 text-[12px] font-black tracking-wider disabled:opacity-40" data-testid="bc-golive">
           {atLive ? "AT LIVE" : `LIVE ▸ ${N - cur}`}
         </button>
@@ -198,7 +260,7 @@ export default function BroadcastMode({
       {sheet ? (
         <Sheet title={sheet === "plays" ? "Every play" : sheet === "stats" ? "Box score & team stats" : "Your slip"} onClose={() => setSheet(null)}>
           {sheet === "plays" ? (
-            <PlayList live={live} football={football} cur={cur} onPick={(i) => { setPlaying(false); setIdx(i); setSheet(null); }} />
+            <PlayList live={live} league={league} football={football} cur={cur} onPick={(i) => { setPlaying(false); setFollow(i >= N); setIdx(i); setSheet(null); }} />
           ) : sheet === "stats" ? (
             <BoxScore league={league} id={id} live={live.state === "in"} />
           ) : (
@@ -211,12 +273,12 @@ export default function BroadcastMode({
   );
 }
 
-function Side({ abbr, score, color, ball, align }: { abbr: string; score: string | null; color: string; ball: boolean; align: "left" | "right" }) {
+function Side({ abbr, score, color, ball, icon, align }: { abbr: string; score: string | null; color: string; ball: boolean; icon: string; align: "left" | "right" }) {
   return (
     <div className={"flex items-center gap-2 " + (align === "right" ? "flex-row-reverse text-right" : "")}>
       <span className="h-8 w-1 rounded-full" style={{ background: color, boxShadow: `0 0 10px ${color}` }} />
       <div>
-        <span className="block text-[11px] font-black tracking-widest" style={{ color }}>{abbr}{ball ? " 🏈" : ""}</span>
+        <span className="block text-[11px] font-black tracking-widest" style={{ color }}>{abbr}{ball ? <span className="bc-ball" data-testid="bc-ball" aria-label="Has the ball"> {icon}</span> : null}</span>
         <span className="tabular block text-2xl font-black leading-none">{score ?? "–"}</span>
       </div>
     </div>
@@ -255,20 +317,39 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function PlayList({ live, football, cur, onPick }: { live: LiveSnap; football: boolean; cur: number; onPick: (i: number) => void }) {
+function PlayList({ live, league, football, cur, onPick }: { live: LiveSnap; league: string; football: boolean; cur: number; onPick: (i: number) => void }) {
   const [only, setOnly] = useState<"all" | "key">("all");
-  const groups = useMemo(() => groupPlays(live, football), [live, football]);
+  const [per, setPer] = useState<string>("all");
+  const N = live.plays.length;
+  const periods = useMemo(() => [...new Set(live.plays.map((p) => p.period).filter(Boolean))], [live.plays]);
+  // Newest first: the latest play sits at the top, so nobody scrolls to find it.
+  const groups = useMemo(() => groupPlays(live, football).map((g) => ({ ...g, items: [...g.items].reverse() })).reverse(), [live, football]);
   const now = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => { now.current?.scrollIntoView({ block: "center" }); }, []);
+  const top = useRef<HTMLDivElement | null>(null);
+  const pickPer = (p: string) => {
+    setPer(p);
+    top.current?.scrollIntoView({ block: "start" });
+  };
   return (
     <div data-testid="bc-plays">
-      <div className="sticky top-0 z-[1] flex gap-1.5 bg-[#0b0618] pb-2">
-        {(["all", "key"] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setOnly(k)} className={"bc-chip press rounded-full px-3 py-1 text-[12px] font-black " + (only === k ? "bc-tab-on" : "")}>{k === "all" ? "All plays" : "Scores & turnovers"}</button>
-        ))}
+      <div ref={top} className="sticky top-0 z-[1] bg-[#0b0618] pb-2">
+        <div className="flex gap-1.5">
+          {(["all", "key"] as const).map((k) => (
+            <button key={k} type="button" onClick={() => setOnly(k)} className={"bc-chip press rounded-full px-3 py-1 text-[12px] font-black " + (only === k ? "bc-tab-on" : "")}>{k === "all" ? "All plays" : "Scores & turnovers"}</button>
+          ))}
+        </div>
+        {periods.length > 0 ? (
+          <div className="bc-perbar mt-2 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Jump to a period" data-testid="bc-perbar">
+            {["all", ...periods].map((p) => (
+              <button key={p} type="button" role="tab" aria-selected={per === p} onClick={() => pickPer(p)} className={"bc-per press shrink-0 rounded-full px-3 py-1 text-[12px] font-black " + (per === p ? "bc-per-on" : "")}>
+                {p === "all" ? "All" : periodShort(p, league)}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
       {groups.map((g) => {
-        const items = only === "key" ? g.items.filter(({ play }) => play.scoring || play.turnover) : g.items;
+        const items = g.items.filter(({ play }) => (only === "all" || play.scoring || play.turnover) && (per === "all" || play.period === per));
         if (!items.length) return null;
         return (
           <div key={g.key} className="mb-3">
@@ -276,7 +357,8 @@ function PlayList({ live, football, cur, onPick }: { live: LiveSnap; football: b
             <ul className="space-y-1">
               {items.map(({ i, play }) => (
                 <li key={play.id} style={{ contentVisibility: "auto", containIntrinsicSize: "auto 52px" }}>
-                  <button type="button" ref={i === cur ? now : undefined} onClick={() => onPick(i)} className={"bc-row press w-full rounded-xl px-3 py-2 text-left " + (i === cur ? "bc-row-on" : i > cur ? "opacity-55" : "")} data-current={i === cur ? "1" : undefined}>
+                  <button type="button" ref={i === cur ? now : undefined} onClick={() => onPick(i)} className={"bc-row press w-full rounded-xl px-3 py-2 text-left " + (i === N ? "bc-row-latest " : "") + (i === cur ? "bc-row-on" : i > cur ? "opacity-55" : "")} data-current={i === cur ? "1" : undefined} data-latest={i === N ? "1" : undefined}>
+                    {i === N ? <span className="bc-latest mr-1.5">LATEST</span> : null}
                     <span className="tabular mr-2 text-[11px] font-black text-zinc-400">{play.clock || "·"}</span>
                     {play.scoring ? <span className="mr-1 text-[10px] font-black text-[color:var(--gold)]">SCORE</span> : play.turnover ? <span className="mr-1 text-[10px] font-black text-[color:var(--minus)]">TURNOVER</span> : null}
                     <span className="text-[13px] leading-snug">{play.text}</span>
@@ -290,4 +372,57 @@ function PlayList({ live, football, cur, onPick }: { live: LiveSnap; football: b
       })}
     </div>
   );
+}
+
+/** Slim momentum bar: ESPN win chance as one glowing split bar under the score. Nothing shown without ESPN data. */
+function WinPulse({ win, awayAbbr, homeAbbr, awayColor, homeColor }: { win: number[]; awayAbbr: string; homeAbbr: string; awayColor: string; homeColor: string }) {
+  if (!win.length) return null;
+  const home = Math.max(0, Math.min(100, win[win.length - 1]));
+  const prev = win.length > 1 ? win[win.length - 2] : home;
+  const swing = Math.abs(home - prev) >= 4;
+  return (
+    <div className={"bc-winpulse" + (swing ? " bc-swing" : "")} data-testid="bc-winpulse" aria-label={`Win chance ${awayAbbr} ${(100 - home).toFixed(0)}%, ${homeAbbr} ${home.toFixed(0)}%`}>
+      <span className="tabular" style={{ color: awayColor }}>{awayAbbr} {(100 - home).toFixed(0)}%</span>
+      <div className="bc-winbar">
+        <i style={{ width: 100 - home + "%", background: awayColor, boxShadow: `0 0 10px ${awayColor}` }} />
+        <i style={{ width: home + "%", background: homeColor, boxShadow: `0 0 10px ${homeColor}` }} />
+        <b style={{ left: 100 - home + "%" }} />
+      </div>
+      <span className="tabular" style={{ color: homeColor }}>{home.toFixed(0)}% {homeAbbr}</span>
+    </div>
+  );
+}
+
+/** Your players on this game, one compact chip each. Flashes green when one clears. */
+function SquadSweat() {
+  const legs = useGameLegList();
+  if (!legs.length) return null;
+  return (
+    <div className="bc-sweat mt-1 flex gap-1.5 overflow-x-auto" data-testid="bc-sweat" aria-label="Your players">
+      {legs.slice(0, 6).map((l) => {
+        const last = l.name.split(/\s+/).slice(-1)[0];
+        const cash = l.status === "cleared";
+        const out = l.status === "missed";
+        return (
+          <span key={l.pickId} className={"bc-sweat-chip tabular" + (cash ? " cash" : out ? " out" : "")}>
+            ⭐ {last} <b>{l.value ?? "–"}</b>/{l.lineText ?? l.line} {l.market}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+const ico = { width: 18, height: 18, viewBox: "0 0 24 24", "aria-hidden": true } as const;
+function PlayIcon() {
+  return <svg {...ico} width={22} height={22}><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" /></svg>;
+}
+function PauseIcon() {
+  return <svg {...ico} width={22} height={22}><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" /></svg>;
+}
+function StepIcon({ dir }: { dir: 1 | -1 }) {
+  return <svg {...ico} style={dir < 0 ? { transform: "scaleX(-1)" } : undefined}><path d="M7 6v12l9-6z" fill="currentColor" /></svg>;
+}
+function SkipIcon({ dir }: { dir: 1 | -1 }) {
+  return <svg {...ico} style={dir < 0 ? { transform: "scaleX(-1)" } : undefined}><path d="M5 6v12l8-6zM13 6v12l6-6z" fill="currentColor" /><rect x="19" y="6" width="2" height="12" rx="1" fill="currentColor" /></svg>;
 }

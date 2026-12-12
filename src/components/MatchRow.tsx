@@ -56,7 +56,7 @@ export default function MatchRow({ m, href }: { m: Match; href: string | null })
       ) : null}
       {m.win ? <WinBar win={m.win} away={m.away.short} home={m.home.short} awayColor={m.away.color} awayAlt={m.away.alt} homeColor={m.home.color} compact /> : null}
       {m.price ? (
-        <p className="mt-2 text-[11px] text-zinc-400">
+        <p className="web-only mt-2 text-[11px] text-zinc-400">
           {m.price.awayMl || m.price.homeMl ? (
             <>
               Moneyline <span className="tabular text-zinc-200">{m.away.short} <OddsText value={m.price.awayMl} />{m.price.drawMl ? <> · Draw <OddsText value={m.price.drawMl} /></> : null} · {m.home.short} <OddsText value={m.price.homeMl} /></span>
