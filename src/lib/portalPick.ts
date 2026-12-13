@@ -8,6 +8,7 @@
  * Graded against the ESPN final: beat the number = hit, miss it = miss, land on it = push.
  */
 import type { Game } from "@/lib/slate";
+import { toAmerican } from "@/lib/oddsCalc";
 
 export const PORTAL_PICK_LABEL = "Portal Pick · free · one a day. Not a guarantee.";
 export const PORTAL_PICK_RULE =
@@ -31,6 +32,14 @@ export type PortalPick = {
   provider: string;
   start: string;
   homework: string;
+  /**
+   * Exact American price of the picked side, stored when the pick is locked (DraftKings via ESPN, same snapshot as the line).
+   * Null when ESPN did not post a price for that side: nothing is invented. Older picks have no field at all;
+   * the record shows them as "—" and keeps them out of units/ROI.
+   */
+  odds?: number | null;
+  /** ISO time the price and line were locked. Set on new picks only. */
+  lockedAt?: string;
   result: "hit" | "miss" | "push" | null;
   final: string | null;
 };
@@ -43,7 +52,7 @@ function signed(n: number) {
   return n > 0 ? `+${n1(n)}` : n1(n);
 }
 
-export function choosePortalPick(games: Game[], date: string): PortalPick | null {
+export function choosePortalPick(games: Game[], date: string, now = new Date()): PortalPick | null {
   type Cand = { g: Game; kind: "total" | "spread"; move: number };
   const cands: Cand[] = [];
   for (const g of games) {
@@ -68,6 +77,7 @@ export function choosePortalPick(games: Game[], date: string): PortalPick | null
     kind,
     provider: p.provider,
     start: g.start,
+    lockedAt: now.toISOString(),
     result: null,
     final: null,
   } as const;
@@ -79,6 +89,7 @@ export function choosePortalPick(games: Game[], date: string): PortalPick | null
       line: p.total!,
       open: p.totalOpen!,
       homeSpread: null,
+      odds: toAmerican(side === "Over" ? p.overJuice : p.underJuice),
       homework: `Total moved ${n1(p.totalOpen!)} → ${n1(p.total!)} since open (${move > 0 ? "up" : "down"} ${n1(Math.abs(move))}, ${p.provider}). The biggest posted move on today's board, so the pick follows it: ${side} ${n1(p.total!)}.`,
     };
   }
@@ -92,6 +103,7 @@ export function choosePortalPick(games: Game[], date: string): PortalPick | null
     line,
     open,
     homeSpread: p.spreadHome!,
+    odds: toAmerican(home ? p.homeSpreadJuice : p.awaySpreadJuice),
     homework: `${g.home.abbr} spread moved ${signed(p.spreadHomeOpen!)} → ${signed(p.spreadHome!)} since open (${n1(Math.abs(move))} points, ${p.provider}). The biggest posted move on today's board, toward ${side}: ${side} ${signed(line)}.`,
   };
 }

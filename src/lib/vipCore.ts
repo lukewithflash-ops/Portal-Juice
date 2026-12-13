@@ -7,6 +7,8 @@ import { statLabel, type LegInput, type LegReport } from "@/lib/breakdown";
 import { lineOk } from "@/lib/lineSanity";
 import { factorCheck, type FactorCtx } from "@/lib/whyCore";
 import { legEdge } from "@/lib/pickEdge";
+import { toAmerican } from "@/lib/oddsCalc";
+import { vipRule, vipRuleBlock } from "@/lib/vipRules";
 
 export const VIP_NOTE = "Not a guarantee.";
 export const VIP_PRICE = { monthly: "$9.99/month", yearly: "$59.99/year" } as const;
@@ -86,8 +88,14 @@ export function qualifies(c: Candidate, now = Date.now()): Verdict {
     if (c.recent.hits / c.recent.games < 0.6) return { ok: false, why: "line hit under 60% recently" };
   }
   if (r.odds == null || !Number.isFinite(r.odds)) return { ok: false, why: "no DK price" };
+  // Phase 1 tightening (see vipRules.ts). Paused markets and the -116..-150 band are refused before any edge math.
+  const rule = vipRule({ league: c.leg.league, kind: c.leg.kind, odds: r.odds });
+  if (!rule.ok) return { ok: false, why: rule.why };
   const ev = legEdge(c.leg, r.odds, c.ctx, c.recent);
   if (!ev.ok) return { ok: false, why: ev.whyNot ?? "edge under the bar" };
+  // Edge gates: short favorites -101..-115 need 6%+, totals 7%+. Judged on the same after-vig edge as the base bar.
+  const blocked = vipRuleBlock({ league: c.leg.league, kind: c.leg.kind, odds: r.odds }, ev.edge);
+  if (blocked) return { ok: false, why: blocked };
   const chance = ev.model ?? ev.market;
   if (chance == null) return { ok: false, why: "no no-vig market" };
   let tier: Tier = ev.edge != null && ev.edge >= 7 && r.score >= 5 ? "Max" : ev.edge != null && ev.edge >= 5 && r.score >= 4 ? "High" : "Solid";
@@ -149,7 +157,8 @@ export function toVip(c: Candidate, v: Extract<Verdict, { ok: true }>, date: str
     reasons: reasons.slice(0, 5),
     risk: cons[0] ?? null,
     recent: c.recent,
-    odds: c.report.odds,
+    // Exact American price at lock time. qualifies() already refuses a leg with no DK price, so this is never null on a new pick.
+    odds: toAmerican(c.report.odds),
     provider: c.game.provider,
     tier: v.tier,
     chance: v.chance,

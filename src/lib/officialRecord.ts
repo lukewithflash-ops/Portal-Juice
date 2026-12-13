@@ -205,10 +205,11 @@ export function rowFromPortal(p: PortalPick): OfficialRow | null {
     gameId: p.gameId,
     matchup: p.label,
     pick,
-    odds: null,
+    // Stored American price at lock time. Legacy picks have none: odds stay null and they stay out of units/ROI.
+    odds: toAmerican(p.odds),
     result,
     final: p.final,
-    postedAt: null,
+    postedAt: p.lockedAt || null,
     start: p.start,
     kind: "portal",
   });

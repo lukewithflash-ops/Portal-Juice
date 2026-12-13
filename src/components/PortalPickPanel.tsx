@@ -1,5 +1,6 @@
 import { gameRoute } from "@/lib/gameRoute";
 import Link from "next/link";
+import { oddsText } from "@/lib/officialRecord";
 import { PORTAL_PICK_LABEL, PORTAL_PICK_RULE, type PortalPick, type PortalRecord } from "@/lib/portalPick";
 
 function n1(n: number) {
@@ -49,7 +50,10 @@ export function PortalPickPanel({
             <div className="big-num text-4xl font-black text-[color:var(--flat)]">{shown}</div>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-3 text-[12px]">
               <span className="font-bold text-[color:var(--flat)]">Line move: {pick.kind} {move} since open</span>
-              <span className="text-zinc-500">{pick.provider}</span>
+              <span className="text-zinc-500">
+                {pick.provider}
+                {pick.odds != null ? ` · ${oddsText(pick.odds)}` : ""}
+              </span>
             </div>
             {!compact ? <p className="mt-2 text-[13px] leading-snug text-zinc-300">{pick.homework}</p> : null}
             {pick.final ? <p className="mt-1 text-[12px] text-zinc-400">Final {pick.final}</p> : null}
