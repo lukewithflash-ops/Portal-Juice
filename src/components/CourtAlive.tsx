@@ -5,6 +5,7 @@
  * everywhere except the buttons you tap. No real money anywhere.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { LivePlay, LiveSnap } from "@/lib/live";
 import { currentBreak, pickChoices, resolvePick, tickerItems, type ShotType } from "@/lib/courtAlive";
 import { court, useCourt, type FxKind } from "@/components/courtStore";
@@ -28,7 +29,7 @@ export function useIdleSecs(key: string | null | undefined): number {
   return Math.max(0, Math.floor((now - since) / 1000));
 }
 
-export function MiniGame({ snap, awayColor, homeColor, idle }: { snap: LiveSnap; awayColor: string; homeColor: string; idle: number }) {
+export function MiniGame({ snap, awayColor, homeColor, idle, btnSlot = null, waitSlot = null }: { snap: LiveSnap; awayColor: string; homeColor: string; idle: number; /** Docked homes for the pill (top HUD) and the "your pick" chip (bottom dock), so neither sits on the court. */ btnSlot?: HTMLElement | null; waitSlot?: HTMLElement | null }) {
   const { pick, coins, streak } = useCourt();
   const last: LivePlay | undefined = snap.plays[snap.plays.length - 1];
   const brk = currentBreak(snap.plays);
@@ -60,15 +61,18 @@ export function MiniGame({ snap, awayColor, homeColor, idle }: { snap: LiveSnap;
   const q = brk ? (usePlayers ? "Who scores first out of the " + (brk === "timeout" ? "timeout" : "break") + "?" : "First bucket out of the break?") : usePlayers ? "Who scores next?" : "Next bucket: 2PT, 3PT or free throws?";
   return (
     <>
-      <button type="button" className="ca-mg-btn press" onClick={() => setOpen((v) => !v)} data-testid="minigame-btn" aria-expanded={open}>
+      {btnSlot ? createPortal(<button type="button" className={"ca-mg-btn press" + (btnSlot ? " ca-docked" : "")} onClick={() => setOpen((v) => !v)} data-testid="minigame-btn" aria-expanded={open}>
         ⚡ Mini-Game{streak > 0 ? <span> 🔥{streak}</span> : null}<span className="ca-mg-coins"> 🪙{coins}</span>
-      </button>
-      {pick && !open ? (
-        <div className="ca-mg-wait" data-testid="minigame-waiting" role="status">
-          ★ Your pick: <b>{pick.kind === "player" ? shortName(pick.name) : pick.shot}</b> · waiting on the next bucket
+      </button>, btnSlot) : <button type="button" className={"ca-mg-btn press" + (btnSlot ? " ca-docked" : "")} onClick={() => setOpen((v) => !v)} data-testid="minigame-btn" aria-expanded={open}>
+        ⚡ Mini-Game{streak > 0 ? <span> 🔥{streak}</span> : null}<span className="ca-mg-coins"> 🪙{coins}</span>
+      </button>}
+      {pick && !open ? (waitSlot ? createPortal(<div className={"ca-mg-wait" + (waitSlot ? " ca-docked" : "")} data-testid="minigame-waiting" role="status">
+          ★ Your pick: <b>{pick.kind === "player" ? shortName(pick.name) : pick.shot}</b><span className="ca-mg-wait-sub"> · next bucket</span>
           <button type="button" onClick={() => court.pick(null)} aria-label="Clear pick">✕</button>
-        </div>
-      ) : null}
+        </div>, waitSlot) : <div className={"ca-mg-wait" + (waitSlot ? " ca-docked" : "")} data-testid="minigame-waiting" role="status">
+          ★ Your pick: <b>{pick.kind === "player" ? shortName(pick.name) : pick.shot}</b><span className="ca-mg-wait-sub"> · waiting on the next bucket</span>
+          <button type="button" onClick={() => court.pick(null)} aria-label="Clear pick">✕</button>
+        </div>) : null}
       {open && lastId ? (
         <div className="ca-mg" role="dialog" aria-label="Mini-game" data-testid="minigame">
           <div className="ca-mg-head">

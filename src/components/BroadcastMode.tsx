@@ -157,31 +157,36 @@ export default function BroadcastMode({
   const hoops = league === "nba" || league === "wnba" || league === "ncaam" || league === "ncaaw";
   const idle = useIdleSecs(play?.id);
   const elapsed = hoops ? elapsedMinutes(league, snap.period, snap.clock) : null;
-  const clockText = play ? `${/^\d+$/.test(play.period) ? "P" + play.period : play.period} ${play.clock}`.trim() : "";
+  const [mgSlot, setMgSlot] = useState<HTMLElement | null>(null);
+  const [pickSlot, setPickSlot] = useState<HTMLElement | null>(null);
+  const hudClock = play ? `${periodShort(play.period, league)} ${play.clock}`.trim() : "";
 
   if (!mounted) return null;
   return createPortal(
     <div className="bc-full fixed inset-0 z-[60] flex h-dvh max-h-full flex-col text-white" style={vars} role="dialog" aria-modal="true" aria-label="Full-screen play-by-play" data-testid="bc-full">
-      <div className="bc-top flex flex-none items-center gap-2 px-3 pb-1.5">
-        <button type="button" onClick={onExit} className="bc-exit press flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-black" aria-label="Exit full screen" data-testid="bc-exit">
-          ✕ <span>Exit</span>
-        </button>
-        <span className={"bc-state rounded-full px-2.5 py-1 text-[11px] font-black tracking-[0.16em] " + (state === "REPLAY" ? "bc-replay" : "bc-live")} data-testid="bc-state">
-          {state === "LIVE" ? "● " : ""}{state}
-        </span>
-        <span className="tabular min-w-0 flex-1 truncate text-center text-[12px] font-bold text-zinc-300">{clockText}</span>
-        <span className="bc-sound" data-testid="bc-sound"><SoundToggle /></span>
-        <button type="button" onClick={() => setFast((v) => !v)} className="bc-chip press rounded-full px-2.5 py-1 text-[12px] font-black" aria-pressed={fast} aria-label="Playback speed">{fast ? "2×" : "1×"}</button>
-      </div>
-
-      <div className="bc-score mx-3 mt-1 grid flex-none grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl px-3 py-1.5" data-testid="bc-score">
-        <Side abbr={live.awayAbbr} score={snap.awayScore} color={awayColor} ball={poss === live.awayId} icon={ballIcon} align="left" />
-        <span className="text-[11px] font-black uppercase tracking-widest text-zinc-500">{football ? "" : clockText}</span>
-        <Side abbr={live.homeAbbr} score={snap.homeScore} color={homeColor} ball={poss === live.homeId} icon={ballIcon} align="right" />
-      </div>
-      <div className="bc-pulse mx-3 mt-1 flex-none" data-testid="bc-pulse">
-        <WinPulse win={snap.win} awayAbbr={live.awayAbbr} homeAbbr={live.homeAbbr} awayColor={awayColor} homeColor={homeColor} />
-        <SquadSweat league={league} elapsed={elapsed} />
+      <div className="bc-hud flex-none" data-testid="bc-hud">
+        <div className="bc-top flex items-center gap-1.5 px-2">
+          <button type="button" onClick={onExit} className="bc-exit press flex items-center justify-center rounded-full text-[13px] font-black" aria-label="Exit full screen" data-testid="bc-exit">
+            ✕<span className="sr-only">Exit</span>
+          </button>
+          <span className={"bc-state rounded-full px-1.5 py-0.5 text-[9px] font-black tracking-[0.08em] " + (state === "REPLAY" ? "bc-replay" : "bc-live")} data-testid="bc-state">
+            {state === "LIVE" ? "● " : ""}{state}
+          </span>
+          <div className="bc-score tabular grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-1 rounded-full px-2" data-testid="bc-score">
+            <Side abbr={live.awayAbbr} score={snap.awayScore} color={awayColor} ball={poss === live.awayId} icon={ballIcon} align="left" />
+            <span className="bc-clock truncate text-center text-[10px] font-black uppercase tracking-normal text-zinc-300">{hudClock}</span>
+            <Side abbr={live.homeAbbr} score={snap.homeScore} color={homeColor} ball={poss === live.homeId} icon={ballIcon} align="right" />
+          </div>
+          <span className="bc-sound" data-testid="bc-sound"><SoundToggle /></span>
+          <button type="button" onClick={() => setFast((v) => !v)} className="bc-chip press rounded-full px-2 text-[12px] font-black" aria-pressed={fast} aria-label="Playback speed">{fast ? "2×" : "1×"}</button>
+        </div>
+        <div className="bc-pulse mx-2 mt-1" data-testid="bc-pulse">
+          <WinPulse win={snap.win} awayAbbr={live.awayAbbr} homeAbbr={live.homeAbbr} awayColor={awayColor} homeColor={homeColor} />
+        </div>
+        <div className="bc-propsrow mx-2 mt-1 flex items-center gap-1.5">
+          <div className="min-w-0 flex-1"><SquadSweat league={league} elapsed={elapsed} /></div>
+          {hoops ? <span ref={setMgSlot} className="bc-mgslot flex-none" data-testid="bc-mgslot" /> : null}
+        </div>
       </div>
 
       <div className="bc-stage flex min-h-0 min-w-0 flex-1 flex-col">
@@ -197,21 +202,26 @@ export default function BroadcastMode({
         ) : null}
         <div className="bc-mine"><MineChip league={league} play={play} /></div>
         <GameChatHud league={league} id={id} variant="stage" />
-        {hoops ? <MiniGame snap={snap} awayColor={awayColor} homeColor={homeColor} idle={idle} /> : null}
+        {hoops ? <MiniGame snap={snap} awayColor={awayColor} homeColor={homeColor} idle={idle} btnSlot={mgSlot} waitSlot={pickSlot} /> : null}
         <CourtFx />
         <PropWatch live={live} />
       </div>
       {play ? (
-        <div className="bc-info mx-3 mt-1.5 flex-none">
-          {hoops ? <LullTicker snap={snap} league={league} idle={idle} /> : null}
-          <div className="bc-playtext rounded-2xl px-3 py-2" data-testid="bc-playtext">
+        <div className="bc-info mx-2 mt-1 flex-none">
+          <div className={"bc-playtext rounded-xl px-2.5 py-1.5" + (hoops ? " bc-pt-hoops" : "")} data-testid="bc-playtext">
+            {hoops ? (
+              <div className="bc-strip" data-testid="bc-strip">
+                <span ref={setPickSlot} className="bc-pickslot" />
+                <LullTicker snap={snap} league={league} idle={idle} />
+              </div>
+            ) : null}
             {dd ? (
               <div className="flex items-baseline justify-between gap-2" data-testid="bc-dd">
                 <span className="font-display text-xl font-black uppercase leading-none tone-gold">{dd.head}</span>
                 <span className="text-[12px] font-bold text-zinc-300">{dd.spot}</span>
               </div>
             ) : null}
-            <p className="mt-1 line-clamp-3 text-[14px] font-bold leading-snug">{play.text}</p>
+            <p className={"bc-ptext font-bold leading-snug " + (hoops ? "line-clamp-2 text-[13px]" : "mt-1 line-clamp-3 text-[14px]")}>{play.text}</p>
             {drive ? (
               <div className="mt-1.5" data-testid="bc-drive">
                 <p className="truncate text-[11px] font-bold text-zinc-300">
@@ -229,13 +239,13 @@ export default function BroadcastMode({
                 </div>
               </div>
             ) : null}
-            <p className="mt-1 text-[10px] text-zinc-500"><span className="bc-honest">Play {cur} of {N} · illustration from ESPN&apos;s play-by-play, not player tracking</span></p>
+            <p className="bc-honestrow mt-0.5 text-[9.5px] leading-tight text-zinc-500"><span className="bc-honest">Play {cur} of {N} · illustration from ESPN&apos;s play-by-play, not player tracking</span></p>
           </div>
         </div>
       ) : null}
 
-      <div className="bc-scrubwrap mx-3 mt-1 flex-none">
-        <div className="relative h-7">
+      <div className="bc-scrubwrap mx-3 flex-none">
+        <div className="relative h-6">
           <div className="pointer-events-none absolute inset-x-[10px] top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-white/10" />
           <div className="pointer-events-none absolute inset-x-[10px] top-0 h-full" aria-hidden>
             {N > 1 ? ticks.map(({ n, p }) => (
@@ -246,18 +256,18 @@ export default function BroadcastMode({
         </div>
       </div>
 
-      <div className="bc-bar mx-3 flex flex-none items-center justify-between gap-1.5 pb-1">
+      <div className="bc-bar mx-2 flex flex-none items-center justify-between gap-1 pb-0.5">
         <Btn label={football ? "Previous drive" : "Previous period"} onClick={() => skip(-1)} disabled={cur <= 1}><SkipIcon dir={-1} /></Btn>
         <Btn label="Back one play" onClick={() => step(-1)} disabled={cur <= 1}><StepIcon dir={-1} /></Btn>
         <Btn label={playing ? "Pause" : "Play"} big onClick={() => { setPlaying((v) => !v); if (playing) setFollow(false); }} testid="bc-play">{playing ? <PauseIcon /> : <PlayIcon />}</Btn>
         <Btn label="Forward one play" onClick={() => step(1)} disabled={atLive}><StepIcon dir={1} /></Btn>
         <Btn label={football ? "Next drive" : "Next period"} onClick={() => skip(1)} disabled={atLive}><SkipIcon dir={1} /></Btn>
-        <button type="button" onClick={goLive} disabled={atLive && playing} className="bc-live-btn press rounded-full px-3 py-2 text-[12px] font-black tracking-wider disabled:opacity-40" data-testid="bc-golive">
+        <button type="button" onClick={goLive} disabled={atLive && playing} className="bc-live-btn press rounded-full px-3 text-[12px] font-black tracking-wider disabled:opacity-40" data-testid="bc-golive">
           {atLive ? "AT LIVE" : `LIVE ▸ ${N - cur}`}
         </button>
       </div>
 
-      <div className="bc-tabs grid flex-none grid-cols-4 gap-1.5 px-3 pt-1" style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}>
+      <div className="bc-tabs grid flex-none grid-cols-4 gap-1.5 px-2 pt-0.5" style={{ paddingBottom: "max(0.25rem, env(safe-area-inset-bottom))" }}>
         <Tab onClick={() => setSheet("plays")} on={sheet === "plays"}>☰ Plays</Tab>
         <Tab onClick={() => setSheet("stats")} on={sheet === "stats"}>📊 Stats</Tab>
         <Tab onClick={() => setSheet("slip")} on={sheet === "slip"}>⭐ Slip</Tab>
@@ -284,19 +294,16 @@ export default function BroadcastMode({
 
 function Side({ abbr, score, color, ball, icon, align }: { abbr: string; score: string | null; color: string; ball: boolean; icon: string; align: "left" | "right" }) {
   return (
-    <div className={"flex items-center gap-2 " + (align === "right" ? "flex-row-reverse text-right" : "")}>
-      <span className="h-8 w-1 rounded-full" style={{ background: color, boxShadow: `0 0 10px ${color}` }} />
-      <div>
-        <span className="block text-[11px] font-black tracking-widest" style={{ color }}>{abbr}{ball ? <span className="bc-ball" data-testid="bc-ball" aria-label="Has the ball"> {icon}</span> : null}</span>
-        <span className="tabular block text-2xl font-black leading-none">{score ?? "–"}</span>
-      </div>
+    <div className={"flex min-w-0 items-center gap-1 " + (align === "right" ? "flex-row-reverse text-right" : "")}>
+      <span className="text-[10.5px] font-black tracking-wider" style={{ color }}>{abbr}{ball ? <span className="bc-ball" data-testid="bc-ball" aria-label="Has the ball">{icon}</span> : null}</span>
+      <span className="tabular text-[19px] font-black leading-none" style={{ textShadow: `0 0 10px ${color}` }}>{score ?? "–"}</span>
     </div>
   );
 }
 
 function Btn({ children, label, onClick, disabled, big, testid }: { children: React.ReactNode; label: string; onClick: () => void; disabled?: boolean; big?: boolean; testid?: string }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} disabled={disabled} data-testid={testid} className={"bc-btn press flex items-center justify-center rounded-full font-black disabled:opacity-30 " + (big ? "h-12 w-12 text-lg bc-btn-big" : "h-10 w-10 text-sm")}>
+    <button type="button" aria-label={label} onClick={onClick} disabled={disabled} data-testid={testid} className={"bc-btn press flex items-center justify-center rounded-full font-black disabled:opacity-30 " + (big ? "h-11 w-11 text-lg bc-btn-big" : "h-9 w-9 text-sm")}>
       {children}
     </button>
   );
@@ -304,7 +311,7 @@ function Btn({ children, label, onClick, disabled, big, testid }: { children: Re
 
 function Tab({ children, onClick, on }: { children: React.ReactNode; onClick: () => void; on?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={"bc-tab press rounded-xl py-2 text-[12px] font-black " + (on ? "bc-tab-on" : "")}>
+    <button type="button" onClick={onClick} aria-pressed={on} className={"bc-tab press rounded-xl py-1 text-[12px] font-black " + (on ? "bc-tab-on" : "")}>
       {children}
     </button>
   );

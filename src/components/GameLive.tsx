@@ -938,16 +938,37 @@ function Court({
   children?: React.ReactNode;
 }) {
   const H = tall ? 47 : 32;
-  const vb = { x: -1.5, y: -1.5, w: 53, h: H + 3 };
+  // Portrait full screen: run edge to edge (court width = screen width) and grow the view down with the stage, up to ~65 units,
+  // so the court owns ~55% of a phone. The extra floor below the half-court line is the center circle, where the chat HUD sits.
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [stageAspect, setStageAspect] = useState(1.24);
+  useLayoutEffect(() => {
+    if (!tall) return;
+    const el = svgRef.current?.parentElement;
+    if (!el) return;
+    const measure = () => { const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) setStageAspect(r.height / r.width); };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [tall]);
+  const vbW = tall ? 50.2 : 53;
+  const vbH = tall ? Math.max(49, Math.min(65, Math.round(vbW * stageAspect * 10) / 10)) : H + 3;
+  const vb = tall ? { x: -0.1, y: -1, w: vbW, h: vbH } : { x: -1.5, y: -1.5, w: vbW, h: vbH };
+  const floorH = tall ? vb.y + vb.h : H;
   const neon = "rgba(255,255,255,0.78)";
   const planks = Array.from({ length: 12 }, (_, i) => i * 4.2 + 0.5);
   return (
-    <svg viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio={tall ? "xMidYMin meet" : "xMidYMid meet"} aria-label="Court" data-court={tall ? "tall" : "wide"}>
+    <svg ref={svgRef} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio={tall ? "xMidYMin meet" : "xMidYMid meet"} aria-label="Court" data-court={tall ? "tall" : "wide"}>
       <defs>
         <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#6b4424" />
           <stop offset="0.45" stopColor="#8a5a2f" />
           <stop offset="1" stopColor="#4a2d17" />
+        </linearGradient>
+        <linearGradient id="floor-fade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#060310" stopOpacity="0" />
+          <stop offset="1" stopColor="#060310" stopOpacity="0.92" />
         </linearGradient>
         <radialGradient id="court-light" cx="50%" cy="22%" r="75%">
           <stop offset="0" stopColor="#fff3d6" stopOpacity="0.32" />
@@ -965,12 +986,13 @@ function Court({
       </defs>
       <CamStage vb={vb}>
       <rect x={vb.x} y={vb.y} width={vb.w} height={vb.h} fill="#120a24" />
-      <rect x="0" y="0" width="50" height={H} fill="url(#wood)" rx="0.4" />
-      {planks.map((x) => <line key={x} x1={x} y1="0" x2={x} y2={H} stroke="rgba(0,0,0,0.16)" strokeWidth="0.12" />)}
+      <rect x="0" y="0" width="50" height={floorH} fill="url(#wood)" rx={tall ? 0 : 0.4} />
+      {planks.map((x) => <line key={x} x1={x} y1="0" x2={x} y2={floorH} stroke="rgba(0,0,0,0.16)" strokeWidth="0.12" />)}
       {planks.map((x, i) => <line key={"s" + x} x1={x + 2.1} y1={(i * 7.3) % H} x2={x + 2.1} y2={((i * 7.3) % H) + 5} stroke="rgba(255,236,200,0.08)" strokeWidth="0.1" />)}
-      <rect x="0" y="0" width="50" height={H} fill="url(#court-light)" />
+      <rect x="0" y="0" width="50" height={floorH} fill="url(#court-light)" />
+      {tall ? <rect x="0" y={floorH - 10} width="50" height="10" fill="url(#floor-fade)" pointerEvents="none" /> : null}
       <g filter="url(#neon-glow)">
-        <rect x="0.15" y="0.15" width="49.7" height={H - 0.3} fill="none" stroke={neon} strokeWidth="0.3" />
+        {tall ? <path d={`M0.15 ${floorH} V0.15 H49.85 V${floorH}`} fill="none" stroke={neon} strokeWidth="0.3" /> : <rect x="0.15" y="0.15" width="49.7" height={H - 0.3} fill="none" stroke={neon} strokeWidth="0.3" />}
         <rect x="17" y="0" width="16" height="19" fill="url(#paint)" stroke={neon} strokeWidth="0.25" />
         <circle cx="25" cy="19" r="6" fill="none" stroke={neon} strokeWidth="0.25" />
         <path d="M21 5.25 A4 4 0 0 0 29 5.25" fill="none" stroke={neon} strokeWidth="0.2" />
@@ -978,8 +1000,8 @@ function Court({
         {tall ? (
           <>
             <line x1="0" y1={H} x2="50" y2={H} stroke={neon} strokeWidth="0.35" />
-            <path d={`M19 ${H} A6 6 0 0 1 31 ${H}`} fill="none" stroke={neon} strokeWidth="0.25" />
-            <path d={`M23 ${H} A2 2 0 0 1 27 ${H}`} fill={homeColor} fillOpacity="0.5" stroke={neon} strokeWidth="0.2" />
+            <circle cx="25" cy={H} r="6" fill="none" stroke={neon} strokeWidth="0.25" />
+            <circle cx="25" cy={H} r="2" fill={homeColor} fillOpacity="0.5" stroke={neon} strokeWidth="0.2" />
           </>
         ) : (
           <path d="M19 32 A6 6 0 0 1 31 32" fill="none" stroke={neon} strokeWidth="0.2" />
@@ -990,7 +1012,7 @@ function Court({
       <line x1="25" y1="4.1" x2="25" y2="4.5" stroke="#e8f6ff" strokeWidth="0.25" />
       <path d="M24.3 5.6 L24.6 7 L25 6.1 L25.4 7 L25.7 5.6" stroke="rgba(255,255,255,0.85)" strokeWidth="0.12" fill="none" />
       <circle cx="25" cy="5.25" r="0.75" fill="none" stroke="#ff7a1a" strokeWidth="0.32" className="court-rim" style={{ filter: "drop-shadow(0 0 0.7px #ff7a1a)" }} />
-      <CourtCrew snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} />
+      <CourtCrew snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} scale={tall ? 1.12 : 1} />
       {children}
       </CamStage>
     </svg>

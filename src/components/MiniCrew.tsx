@@ -133,7 +133,7 @@ export function JerseySprite({ x, y, s, color, num, active, dim, delay = 0, mood
 /** Basketball: 10 on the floor, 5 per side. Offense = team of the newest play; the newest shooter stands at ESPN's real spot. Older shots are faint markers.
  * Never frozen: idle drift + a perimeter ball swing between plays, huddles + chalkboard on timeouts/breaks, a momentum glow,
  * heat rings on your prop players, and the ★ YOUR PICK spotlight that stays on your mini-game player until the next bucket. */
-export function CourtCrew({ snap, awayColor, homeColor, freshIds }: { snap: LiveSnap; awayColor: string; homeColor: string; freshIds: string[] }) {
+export function CourtCrew({ snap, awayColor, homeColor, freshIds, scale = 1 }: { snap: LiveSnap; awayColor: string; homeColor: string; freshIds: string[]; /** Sprite size multiplier: the tall portrait court draws players bigger. */ scale?: number }) {
   const legs = useGameLegList();
   const { pick, result } = useCourt();
   const shots = snap.plays.filter(isShot).slice(-24);
@@ -170,24 +170,30 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds }: { snap: Live
   const glowC = sw ? (sw.side === "home" ? homeColor : awayColor) : null;
   const pickOnFloor = pick?.kind === "player" && [...offPl, ...defPl].some((p) => isPick(p));
   const hitNow = result?.hit && pick?.kind === "player";
+  const spots: React.ReactNode[] = [];
   const sprite = (key: string, at: [number, number], p: LivePlayer | undefined, el: React.ReactNode, i: number) => {
     const spot = isPick(p);
     const heat = isLeg(p);
+    if (spot) {
+      spots.push(
+          <g key={"spot" + key} className="js-wrap" style={{ transform: "translate(" + at[0].toFixed(2) + "px, " + at[1].toFixed(2) + "px)" }} data-testid="pick-spotlight" pointerEvents="none">
+            <ellipse className={"ca-spot" + (hitNow ? " ca-spot-hit" : "")} rx={2.6} ry={1} fill="rgba(56,232,255,0.12)" stroke="#38e8ff" strokeWidth={0.28} />
+            <ellipse className="ca-spot ca-spot2" rx={3.2} ry={1.25} fill="none" stroke="#f5c542" strokeWidth={0.22} />
+            <path className="ca-beam" d="M-1.6 -4.6 L1.6 -4.6 L2.6 0 L-2.6 0 Z" fill="url(#ca-beam)" />
+          </g>,
+          // The tag is drawn in the top layer (after every sprite, shooter tag and burst) so no player can ever sit on it.
+          <g key={"stag" + key} transform={"translate(" + Math.max(4.6, Math.min(45.4, at[0])).toFixed(2) + " " + (at[1] - 5.6 >= 1.4 ? at[1] - 5.6 : at[1] + 2.5).toFixed(2) + ")"} data-testid="pick-tag" pointerEvents="none">
+            <g className="ca-picktag" transform="translate(0 0)">
+              <rect x={-4.3} y={-1.05} width={8.6} height={1.6} rx={0.8} fill="rgba(11,6,24,0.94)" stroke="#f5c542" strokeWidth={0.16} />
+              <text y={0.12} fontSize={0.95} fontWeight={900} textAnchor="middle" fill="#fde68a">★ YOUR PICK</text>
+            </g>
+          </g>
+      );
+    }
     return (
       <g key={key} className={brk ? "" : "ca-drift"} style={{ animationDelay: (i * 0.7).toFixed(1) + "s" }}>
         {heat ? <g className="js-wrap" style={{ transform: "translate(" + at[0].toFixed(2) + "px, " + at[1].toFixed(2) + "px)" }}><ellipse className="ca-heat" rx={2.1} ry={0.8} fill="none" stroke="#ff5a1f" strokeWidth={0.22} data-testid="prop-heat-ring" /></g> : null}
         {el}
-        {spot ? (
-          <g className="js-wrap" style={{ transform: "translate(" + at[0].toFixed(2) + "px, " + at[1].toFixed(2) + "px)" }} data-testid="pick-spotlight" pointerEvents="none">
-            <ellipse className={"ca-spot" + (hitNow ? " ca-spot-hit" : "")} rx={2.6} ry={1} fill="rgba(56,232,255,0.12)" stroke="#38e8ff" strokeWidth={0.28} />
-            <ellipse className="ca-spot ca-spot2" rx={3.2} ry={1.25} fill="none" stroke="#f5c542" strokeWidth={0.22} />
-            <path className="ca-beam" d="M-1.6 -4.6 L1.6 -4.6 L2.6 0 L-2.6 0 Z" fill="url(#ca-beam)" />
-            <g className="ca-picktag" transform="translate(0 -5.6)">
-              <rect x={-4.3} y={-1.05} width={8.6} height={1.6} rx={0.8} fill="rgba(11,6,24,0.92)" stroke="#f5c542" strokeWidth={0.16} />
-              <text y={0.12} fontSize={0.95} fontWeight={900} textAnchor="middle" fill="#fde68a">★ YOUR PICK</text>
-            </g>
-          </g>
-        ) : null}
       </g>
     );
   };
@@ -204,11 +210,11 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds }: { snap: Live
         const y = Math.max(0.5, Math.min(31.5, p.y as number));
         return p.scoring ? <circle key={p.id} cx={x} cy={y} r="0.45" fill={color} opacity="0.5" /> : <path key={p.id} d={"M" + (x - 0.35) + " " + (y - 0.35) + " l0.7 0.7 m0 -0.7 l-0.7 0.7"} stroke={color} strokeWidth="0.18" opacity="0.45" />;
       })}
-      {DEF.map((_, i) => { const at = defAt(i); return sprite("d" + i, at, defPl[i], <JerseySprite x={at[0]} y={at[1]} s={1.05} color={defC} num={defPl[i]?.jersey ?? null} dim={!brk} delay={i * 210} />, i); })}
+      {DEF.map((_, i) => { const at = defAt(i); return sprite("d" + i, at, defPl[i], <JerseySprite x={at[0]} y={at[1]} s={1.05 * scale} color={defC} num={defPl[i]?.jersey ?? null} dim={!brk} delay={i * 210} />, i); })}
       {OFF.map((_, i) => {
         const at = offAt(i);
         const shooter = i === si && shooterNow;
-        return sprite("o" + i, at, offPl[i], <JerseySprite x={at[0]} y={at[1]} s={shooter ? 1.4 : 1.1} color={offC} num={shooter && shooterNum ? shooterNum : offPl[i]?.jersey ?? null} active={!brk && i === handler} mood={shooter ? (last!.scoring ? "jump" : "sad") : "idle"} delay={i * 190 + 90} />, i + 5);
+        return sprite("o" + i, at, offPl[i], <JerseySprite x={at[0]} y={at[1]} s={(shooter ? 1.4 : 1.1) * scale} color={offC} num={shooter && shooterNum ? shooterNum : offPl[i]?.jersey ?? null} active={!brk && i === handler} mood={shooter ? (last!.scoring ? "jump" : "sad") : "idle"} delay={i * 190 + 90} />, i + 5);
       })}
       {pick?.kind === "player" && !pickOnFloor ? (
         <g transform={"translate(" + (pick.teamId === snap.homeId ? 47 : 3) + " 29)"} data-testid="pick-spotlight" data-bench="1" pointerEvents="none">
@@ -231,6 +237,7 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds }: { snap: Live
         </g>
       ) : null}
       {other ? <Burst x={25} y={20} s={1} text={/steal/i.test(other.text) ? "🫳 Picked" : "🚫 Rejected"} color={other.teamId === snap.homeId ? homeColor : awayColor} /> : null}
+      {spots}
     </g>
   );
 }
