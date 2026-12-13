@@ -1603,3 +1603,6 @@ body { min-height: 0; }
 @keyframes rl-lockpulse { 0%,100% { box-shadow: 0 0 0 0 rgba(248,113,113,.5); } 50% { box-shadow: 0 0 0 6px rgba(248,113,113,0); } }
 .rl-lock-live, .rl-tile-live { animation: rl-lockpulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .oct-pop, .oct-pulse, .rl-portal, .rl-pad, .rl-boost, .rl-lock-live, .rl-tile-live { animation: none; } .rl-bubble, .rl-callout, .rl-spark, .rl-fx::before { animation-duration: .01s; } }
+
+/* Preview deployments: never show the Vercel Toolbar (its floating pill and sheet sit over the app on a phone). */
+vercel-live-feedback, #vercel-live-feedback, [data-vercel-toolbar] { display: none !important; visibility: hidden !important; pointer-events: none !important; }

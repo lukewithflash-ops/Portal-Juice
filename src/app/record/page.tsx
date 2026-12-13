@@ -3,6 +3,7 @@ import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
 import { isNativeRequest } from "@/lib/nativeServer";
 import { OfficialRecordBoard } from "@/components/OfficialRecordBoard";
+import BestPropsOfDay from "@/components/BestPropsOfDay";
 import { loadOfficialBoard } from "@/lib/officialRecordStore";
 import { formatRecord, formatUnits, OFFICIAL_NOTE } from "@/lib/officialRecord";
 import { SITE_URL } from "@/lib/site";
@@ -31,6 +32,7 @@ export default async function RecordPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Official record" sub={native ? "Every official pick is listed, including losses. VIP picks appear after kickoff. Not a guarantee." : OFFICIAL_NOTE} />
+      <BestPropsOfDay />
       <OfficialRecordBoard board={board} limit={sp.all ? undefined : 40} />
       <p className="mt-6 text-center text-[12px] text-zinc-500">
         Also on <Link href="/lines" className="font-semibold text-[color:var(--gold)]">Lines</Link> and <Link href="/vip" className="font-semibold text-[color:var(--gold)]">VIP</Link>.

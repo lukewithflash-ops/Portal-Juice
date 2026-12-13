@@ -1,7 +1,8 @@
 import "server-only";
 import { analyzeLeg, normalizeStat, parlayMath, roughTitle, statFromMarket, thinReport, type GameResearch, type LegInput, type LegReport } from "@/lib/breakdown";
 import { matchReport, stubGame } from "@/lib/matchResearch";
-import { findPlayer } from "@/lib/slipRead";
+import { findPlayer, windowGames } from "@/lib/slipRead";
+import { pickTeamGame, playsIn } from "@/lib/legGame";
 import { sportLeague } from "@/lib/sports";
 import { gameRoster, researchGame, researchPlayer } from "@/lib/research";
 
@@ -92,8 +93,27 @@ export async function runBreakdown(raw: unknown[]): Promise<{ reports: LegReport
           if (!l.athleteId) return thinReport(l, title, "could not find that player in ESPN data", g.label);
           if (!l.stat) return thinReport(l, title, `we can't read "${l.market ?? "that stat"}" from a game log`, g.label);
         }
-        const p = l.kind === "prop" && l.athleteId && l.stat ? await researchPlayer(l.league, l.athleteId, l.stat, g.start) : null;
-        return analyzeLeg(l, g, p);
+        let game = g;
+        let p = l.kind === "prop" && l.athleteId && l.stat ? await researchPlayer(l.league, l.athleteId, l.stat, game.start) : null;
+        // Each leg reads its own player's game. A prop that arrived tagged with another leg's game (the slip's first
+        // leg, the game picker's last choice) is moved to the game his team actually plays.
+        if (l.kind === "prop" && p?.teamId && !playsIn(game, p.teamId)) {
+          const own = pickTeamGame(await windowGames().catch(() => []), l.league, p.teamId);
+          if (own) {
+            l.gameId = own.id;
+            const g2 = await gameFor(l);
+            if (g2) {
+              game = g2;
+              p = await researchPlayer(l.league, l.athleteId as string, l.stat as string, game.start);
+            }
+          } else {
+            l.gameId = "";
+            const stat = l.stat as string;
+            const pp = await researchPlayer(l.league, l.athleteId as string, stat);
+            return analyzeLeg(l, stubGame(l.league, `No game for ${p.team || "his team"} in the next few days`), pp);
+          }
+        }
+        return analyzeLeg(l, game, p);
       } catch {
         return thinReport(l, title, "the data didn't load");
       }

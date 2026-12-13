@@ -104,5 +104,5 @@ async function build(league: string, id: string): Promise<TopPicks> {
 
 /** Three best-leaning legs for one game. Cached briefly so tiles stay fast. */
 export function getTopPicks(league: string, id: string, live: boolean): Promise<TopPicks> {
-  return unstable_cache(() => build(league, id), ["pj-top3", league, id, live ? "in" : "pre"], { revalidate: live ? 120 : 600 })();
+  return unstable_cache(() => build(league, id), ["pj-top3-v2", league, id, live ? "in" : "pre"], { revalidate: live ? 120 : 600 })();
 }

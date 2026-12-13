@@ -4,6 +4,7 @@ import { FavoriteList, MoveList, MvpList, TrendList, BEST_NOTE } from "@/compone
 import { biggestMoves, hotTrends, marketFavorites } from "@/lib/best";
 import { getMvpBoard, getSlate, getTrends } from "@/lib/espn";
 import { PortalPickPanel } from "@/components/PortalPickPanel";
+import BestPropsOfDay from "@/components/BestPropsOfDay";
 import { portalPickToday } from "@/lib/portalPickStore";
 import { sportsDate } from "@/lib/slate";
 
@@ -37,6 +38,8 @@ export default async function BestPage() {
       <div className="mb-8">
         <PortalPickPanel pick={portal.pick} record={portal.record} tracked={portal.tracked} />
       </div>
+
+      <BestPropsOfDay />
 
       <Group title="Market favorites" how="Shorter moneyline turned into implied chance. Line move added when ESPN sent an open.">
         <FavoriteList rows={favs} />

@@ -15,12 +15,14 @@ export type TopPick = {
   implied: number | null;
   odds: number | null;
   mark: LegReport["mark"] | null;
+  /** How this exact line did in the last games (ESPN game log for props, team form for sides and totals). */
+  recent: { hits: number; games: number } | null;
 };
 
 export type TopPicks = { picks: TopPick[]; considered: number; note: string | null; at: string };
 
 /** Only legs that lean good or strong. Sorted by score, then pro count, then fewer cons. */
-export function rankTopPicks(rows: { leg: LegInput; report: LegReport }[], n = 3): TopPicks {
+export function rankTopPicks(rows: { leg: LegInput; report: LegReport; recent?: { hits: number; games: number } | null }[], n = 3): TopPicks {
   const good = rows
     .filter((r) => (r.report.lean === "good" || r.report.lean === "strong") && r.report.pros.length)
     .sort(
@@ -45,6 +47,7 @@ export function rankTopPicks(rows: { leg: LegInput; report: LegReport }[], n = 3
       implied: r.report.implied,
       odds: r.report.odds,
       mark: r.report.mark ?? null,
+      recent: r.recent ? { hits: r.recent.hits, games: r.recent.games } : null,
     };
   });
   const note =

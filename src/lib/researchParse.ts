@@ -60,16 +60,46 @@ export function parseStandings(data: unknown): StandRow[] {
   return rows;
 }
 
-/** Value for one game-log row. "3-7" counts makes. PRA sums three columns. */
+/** ESPN names the attempts half of a "made-attempted" column differently by sport. */
+const ATTEMPT_ALIAS: Record<string, string[]> = {
+  fieldGoalsAttempted: ["fieldGoalAttempts"],
+  fieldGoalAttempts: ["fieldGoalsAttempted"],
+  extraPointsAttempted: ["extraPointAttempts"],
+  extraPointAttempts: ["extraPointsAttempted"],
+};
+
+/**
+ * Cell for one stat name from a game-log row. ESPN packs pairs into one column ("freeThrowsMade-freeThrowsAttempted" = "3-4"):
+ * the first half of the name is the made number, the second half is the attempts. Exact column names win.
+ */
+export function logCell(names: string[], stats: unknown[], k: string): number | null {
+  let i = names.indexOf(k);
+  let part = 0;
+  if (i < 0) {
+    for (const key of [k, ...(ATTEMPT_ALIAS[k] ?? [])]) {
+      i = names.findIndex((n) => n.includes("-") && n.split("-")[0] === key);
+      if (i >= 0) {
+        part = 0;
+        break;
+      }
+      i = names.findIndex((n) => n.includes("-") && n.split("-")[1] === key);
+      if (i >= 0) {
+        part = 1;
+        break;
+      }
+    }
+  }
+  if (i < 0) return null;
+  const raw = stats[i];
+  if (typeof raw === "string" && /^\d+-\d+$/.test(raw)) return Number(raw.split("-")[part]);
+  // A pair column that never filled in (DNP, "--") has no half to read.
+  if (part === 1) return null;
+  return num(raw);
+}
+
+/** Value for one game-log row. Pair columns split into made and attempted. PRA sums three columns. */
 export function logValue(names: string[], stats: unknown[], key: string): number | null {
-  const cell = (k: string): number | null => {
-    let i = names.indexOf(k);
-    if (i < 0) i = names.findIndex((n) => n.split("-")[0] === k);
-    if (i < 0) return null;
-    const raw = stats[i];
-    if (typeof raw === "string" && /^\d+-\d+$/.test(raw)) return Number(raw.split("-")[0]);
-    return num(raw);
-  };
+  const cell = (k: string): number | null => logCell(names, stats, k);
   const sum = (...ks: string[][]) => {
     let t = 0;
     for (const alts of ks) {

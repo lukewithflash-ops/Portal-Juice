@@ -8,6 +8,22 @@ import { pickFromLeg } from "@/lib/legPick";
 import { addPick } from "@/lib/pickStore";
 import type { TopPicks as Data } from "@/lib/topRank";
 
+/** The percentage that pops: how often this exact line hit over the last games. */
+function HitBadge({ hits, games }: { hits: number; games: number }) {
+  const rate = hits / games;
+  const c = rate >= 0.7 ? "var(--plus)" : rate >= 0.5 ? "var(--gold)" : "var(--minus)";
+  return (
+    <span
+      className="tabular flex-none whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-black"
+      style={{ color: c, border: "1px solid color-mix(in srgb, " + c + " 55%, transparent)", background: "color-mix(in srgb, " + c + " 12%, transparent)" }}
+      data-testid="hit-badge"
+      title={hits + " of the last " + games}
+    >
+      {Math.round(rate * 100)}% L{games}
+    </span>
+  );
+}
+
 /** A game's three best-leaning legs from Breakdown. Gold for #1, green for the rest. */
 export default function TopPicks({
   league,
@@ -59,8 +75,9 @@ export default function TopPicks({
                   </span>
                   {!compact && p.mark ? <Mark team={p.mark.abbr} headshotUrl={p.mark.img} label={p.title} size={34} contain={p.mark.logo} /> : null}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className={`truncate font-bold text-[color:var(--flat)] ${compact ? "text-[13px]" : "text-sm"}`}>{p.title}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={`min-w-0 break-words font-bold leading-snug text-[color:var(--flat)] ${compact ? "text-[13px]" : "text-sm"}`}>{p.title}</span>
+                      {p.recent && p.recent.games >= 3 ? <HitBadge hits={p.recent.hits} games={p.recent.games} /> : null}
                       {p.implied != null ? (
                         <span className="tabular flex-none text-[11px] text-zinc-400">
                           {p.odds != null ? <span className="web-only">{`${p.odds > 0 ? "+" : ""}${p.odds} · `}</span> : ""}
