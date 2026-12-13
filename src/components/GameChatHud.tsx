@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openGameChat } from "@/components/GameChatDock";
 import { haptic } from "@/lib/native";
+import { court } from "@/components/courtStore";
 
 type HudMsg = { id: string; handle: string; text: string; ts: number; kind: "msg" | "sys"; mine?: boolean; squad?: boolean };
 export type HudMode = "all" | "squad" | "off";
@@ -97,8 +98,9 @@ export default function GameChatHud({ league, id, variant = "stage" }: { league:
   const max = variant === "page" ? 2 : 4;
   const visible = mode === "off" ? [] : pool.filter((m) => now - (arrived.current.get(m.id) ?? 0) < FADE_MS).slice(-max);
 
-  function burst(e: string) {
+  function burst(e: (typeof REACTIONS)[number]) {
     haptic("light");
+    court.fx(e);
     const k = ++burstN.current;
     setBursts((b) => [...b.slice(-10), { k, e, x: Math.round(Math.random() * 28) }]);
     setTimeout(() => setBursts((b) => b.filter((x) => x.k !== k)), 1700);
@@ -171,7 +173,7 @@ export default function GameChatHud({ league, id, variant = "stage" }: { league:
             </form>
             <div className="gch-rx">
               {REACTIONS.map((e) => (
-                <button key={e} type="button" onClick={() => burst(e)} aria-label={"React " + e}>{e}</button>
+                <button key={e} type="button" onClick={() => burst(e)} aria-label={"React " + e} data-testid={"react-" + e}>{e}</button>
               ))}
             </div>
           </>

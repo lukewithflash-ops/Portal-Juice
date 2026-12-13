@@ -5,7 +5,9 @@
  * occupied bases, the batter's posted side). Fielders are a fixed formation, drawn dim as a backdrop.
  * Transform/opacity CSS only; reduced motion freezes everything.
  */
-import type { LivePlay, LiveSnap } from "@/lib/live";
+import type { LivePlay, LivePlayer, LiveSnap } from "@/lib/live";
+import { currentBreak, floorPlayers, sameName, winSwing, type BreakKind } from "@/lib/courtAlive";
+import { useCourt } from "@/components/courtStore";
 import { namedPlayer } from "@/lib/playViz";
 import { useGameLegList } from "@/components/YourPlayers";
 import { mentions } from "@/lib/yourPlayers";
@@ -128,62 +130,128 @@ export function JerseySprite({ x, y, s, color, num, active, dim, delay = 0, mood
   );
 }
 
-/** Jersey numbers ESPN lists for a team's players on the floor (or starters), in box order. */
-function floorNumbers(snap: LiveSnap, abbr: string): (string | null)[] {
-  const box = snap.boxes.find((b) => b.abbr === abbr);
-  if (!box) return [];
-  const on = box.players.filter((p) => p.active === true);
-  const pool = (on.length >= 5 ? on : box.players.filter((p) => p.starter)).slice(0, 5);
-  return pool.map((p) => p.jersey ?? null);
-}
-
-/** Basketball: 10 on the floor, 5 per side. Offense = team of the newest play; the newest shooter stands at ESPN's real spot. Older shots are faint markers. */
+/** Basketball: 10 on the floor, 5 per side. Offense = team of the newest play; the newest shooter stands at ESPN's real spot. Older shots are faint markers.
+ * Never frozen: idle drift + a perimeter ball swing between plays, huddles + chalkboard on timeouts/breaks, a momentum glow,
+ * heat rings on your prop players, and the ★ YOUR PICK spotlight that stays on your mini-game player until the next bucket. */
 export function CourtCrew({ snap, awayColor, homeColor, freshIds }: { snap: LiveSnap; awayColor: string; homeColor: string; freshIds: string[] }) {
+  const legs = useGameLegList();
+  const { pick, result } = useCourt();
   const shots = snap.plays.filter(isShot).slice(-24);
   const last = shots[shots.length - 1];
+  const newest = snap.plays[snap.plays.length - 1];
+  const brk = currentBreak(snap.plays);
   const lastPlay = [...snap.plays].reverse().find((p) => p.teamId);
   const offHome = (lastPlay?.teamId ?? last?.teamId) === snap.homeId;
   const offC = offHome ? homeColor : awayColor;
   const defC = offHome ? awayColor : homeColor;
-  const offNums = floorNumbers(snap, offHome ? snap.homeAbbr : snap.awayAbbr);
-  const defNums = floorNumbers(snap, offHome ? snap.awayAbbr : snap.homeAbbr);
+  const offAbbr = offHome ? snap.homeAbbr : snap.awayAbbr;
+  const defAbbr = offHome ? snap.awayAbbr : snap.homeAbbr;
+  const offPl = floorPlayers(snap.boxes.find((b) => b.abbr === offAbbr));
+  const defPl = floorPlayers(snap.boxes.find((b) => b.abbr === defAbbr));
   const other = [...snap.plays].reverse().slice(0, 3).find((p) => /steal|block/i.test(p.text) && freshIds.includes(p.id));
-  const shooterNow = !!last && lastPlay === last;
+  const shooterNow = !brk && !!last && lastPlay === last;
   const sx = last ? Math.max(1.5, Math.min(48.5, last.x as number)) : 0;
   const sy = last ? Math.max(3.5, Math.min(31.5, last.y as number)) : 0;
-  // Shooter takes the nearest offensive spot.
   let si = -1;
   if (shooterNow) {
     let best = Infinity;
     OFF.forEach(([x, y], i) => { const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < best) { best = d; si = i; } });
   }
-  // Ball handler between plays: the top-of-key slot.
   const handler = si >= 0 ? si : 0;
   const shooterName = shooterNow && last ? namedPlayer(last.text) : null;
-  const shooterNum = shooterName ? jerseyOf(snap, shooterName, offHome ? snap.homeAbbr : snap.awayAbbr) : null;
+  const shooterNum = shooterName ? jerseyOf(snap, shooterName, offAbbr) : null;
+  // Huddles: each side jogs to its own sideline during a timeout / break.
+  const hud = (cx: number, i: number): [number, number] => { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(a) * 2.6, 23 + Math.sin(a) * 2.6]; };
+  const offAt = (i: number): [number, number] => brk ? hud(offHome ? 45 : 5, i) : i === si && shooterNow ? [sx, sy] : OFF[i];
+  const defAt = (i: number): [number, number] => brk ? hud(offHome ? 5 : 45, i) : DEF[i];
+  const isLeg = (p?: LivePlayer) => !!p && legs.some((l) => (l.athleteId && l.athleteId === p.id) || mentions(p.name, l.name));
+  const isPick = (p?: LivePlayer) => !!p && pick?.kind === "player" && (pick.id === p.id || sameName(p.name, pick.name));
+  const sw = winSwing(snap.win);
+  const glowC = sw ? (sw.side === "home" ? homeColor : awayColor) : null;
+  const pickOnFloor = pick?.kind === "player" && [...offPl, ...defPl].some((p) => isPick(p));
+  const hitNow = result?.hit && pick?.kind === "player";
+  const sprite = (key: string, at: [number, number], p: LivePlayer | undefined, el: React.ReactNode, i: number) => {
+    const spot = isPick(p);
+    const heat = isLeg(p);
+    return (
+      <g key={key} className={brk ? "" : "ca-drift"} style={{ animationDelay: (i * 0.7).toFixed(1) + "s" }}>
+        {heat ? <g className="js-wrap" style={{ transform: "translate(" + at[0].toFixed(2) + "px, " + at[1].toFixed(2) + "px)" }}><ellipse className="ca-heat" rx={2.1} ry={0.8} fill="none" stroke="#ff5a1f" strokeWidth={0.22} data-testid="prop-heat-ring" /></g> : null}
+        {el}
+        {spot ? (
+          <g className="js-wrap" style={{ transform: "translate(" + at[0].toFixed(2) + "px, " + at[1].toFixed(2) + "px)" }} data-testid="pick-spotlight" pointerEvents="none">
+            <ellipse className={"ca-spot" + (hitNow ? " ca-spot-hit" : "")} rx={2.6} ry={1} fill="rgba(56,232,255,0.12)" stroke="#38e8ff" strokeWidth={0.28} />
+            <ellipse className="ca-spot ca-spot2" rx={3.2} ry={1.25} fill="none" stroke="#f5c542" strokeWidth={0.22} />
+            <path className="ca-beam" d="M-1.6 -4.6 L1.6 -4.6 L2.6 0 L-2.6 0 Z" fill="url(#ca-beam)" />
+            <g className="ca-picktag" transform="translate(0 -5.6)">
+              <rect x={-4.3} y={-1.05} width={8.6} height={1.6} rx={0.8} fill="rgba(11,6,24,0.92)" stroke="#f5c542" strokeWidth={0.16} />
+              <text y={0.12} fontSize={0.95} fontWeight={900} textAnchor="middle" fill="#fde68a">★ YOUR PICK</text>
+            </g>
+          </g>
+        ) : null}
+      </g>
+    );
+  };
   return (
-    <g className="pc-crew" data-testid="court-crew">
+    <g className={"pc-crew" + (brk ? " ca-huddle" : "")} data-testid="court-crew" data-break={brk ?? undefined}>
+      <defs>
+        <linearGradient id="ca-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#38e8ff" stopOpacity="0" /><stop offset="1" stopColor="#38e8ff" stopOpacity="0.35" /></linearGradient>
+        {glowC ? <radialGradient id="ca-mo" cx="50%" cy="30%" r="70%"><stop offset="0" stopColor={glowC} stopOpacity={Math.min(0.32, 0.08 + sw!.delta / 100)} /><stop offset="1" stopColor={glowC} stopOpacity="0" /></radialGradient> : null}
+      </defs>
+      {glowC ? <rect className="ca-glow" x="0" y="0" width="50" height="47" fill="url(#ca-mo)" pointerEvents="none" data-testid="court-momentum-glow" /> : null}
       {shots.filter((p) => p !== last || !shooterNow).map((p) => {
         const color = p.teamId === snap.homeId ? homeColor : awayColor;
         const x = Math.max(0.5, Math.min(49.5, p.x as number));
         const y = Math.max(0.5, Math.min(31.5, p.y as number));
-        return p.scoring ? <circle key={p.id} cx={x} cy={y} r="0.45" fill={color} opacity="0.5" /> : <path key={p.id} d={`M${x - 0.35} ${y - 0.35} l0.7 0.7 m0 -0.7 l-0.7 0.7`} stroke={color} strokeWidth="0.18" opacity="0.45" />;
+        return p.scoring ? <circle key={p.id} cx={x} cy={y} r="0.45" fill={color} opacity="0.5" /> : <path key={p.id} d={"M" + (x - 0.35) + " " + (y - 0.35) + " l0.7 0.7 m0 -0.7 l-0.7 0.7"} stroke={color} strokeWidth="0.18" opacity="0.45" />;
       })}
-      {DEF.map(([x, y], i) => <JerseySprite key={"d" + i} x={x} y={y} s={1.05} color={defC} num={defNums[i]} dim delay={i * 210} />)}
-      {OFF.map(([x, y], i) => {
-        const at: [number, number] = i === si && shooterNow ? [sx, sy] : [x, y];
+      {DEF.map((_, i) => { const at = defAt(i); return sprite("d" + i, at, defPl[i], <JerseySprite x={at[0]} y={at[1]} s={1.05} color={defC} num={defPl[i]?.jersey ?? null} dim={!brk} delay={i * 210} />, i); })}
+      {OFF.map((_, i) => {
+        const at = offAt(i);
         const shooter = i === si && shooterNow;
-        return <JerseySprite key={"o" + i} x={at[0]} y={at[1]} s={shooter ? 1.4 : 1.1} color={offC} num={shooter && shooterNum ? shooterNum : offNums[i]} active={i === handler} mood={shooter ? (last!.scoring ? "jump" : "sad") : "idle"} delay={i * 190 + 90} />;
+        return sprite("o" + i, at, offPl[i], <JerseySprite x={at[0]} y={at[1]} s={shooter ? 1.4 : 1.1} color={offC} num={shooter && shooterNum ? shooterNum : offPl[i]?.jersey ?? null} active={!brk && i === handler} mood={shooter ? (last!.scoring ? "jump" : "sad") : "idle"} delay={i * 190 + 90} />, i + 5);
       })}
+      {pick?.kind === "player" && !pickOnFloor ? (
+        <g transform={"translate(" + (pick.teamId === snap.homeId ? 47 : 3) + " 29)"} data-testid="pick-spotlight" data-bench="1" pointerEvents="none">
+          <ellipse className="ca-spot" rx={2.4} ry={0.9} fill="rgba(56,232,255,0.12)" stroke="#38e8ff" strokeWidth={0.26} />
+          <text y={-1.6} fontSize={0.95} fontWeight={900} textAnchor="middle" fill="#fde68a" style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,.8)", strokeWidth: 0.25 }}>★ {lastName(pick.name)} (bench)</text>
+        </g>
+      ) : null}
+      {!brk && newest ? (
+        <g key={"sw" + newest.id} className="ca-swingwrap" pointerEvents="none" data-testid="ambient-ball">
+          <circle className="ca-swing" r="0.5" fill="#f97316" stroke="#000" strokeWidth="0.1" />
+        </g>
+      ) : null}
+      {brk ? <Chalkboard kind={brk} text={newest?.text ?? ""} /> : null}
       {shooterNow && last ? (
         <g className="pc-newest" key={last.id}>
           <Tag x={sx} y={Math.max(2, sy - 6.2)} fs={1.6} name={shooterName} hot={freshIds.includes(last.id)} color={offC} />
-          <circle className={"pc-ball " + (last.scoring ? "pc-in" : "pc-out")} r="0.55" fill="#f97316" stroke="#000" strokeWidth="0.1" style={{ ["--fx" as string]: `${sx}px`, ["--fy" as string]: `${sy - 3}px`, ["--tx" as string]: "25px", ["--ty" as string]: "5.25px" } as React.CSSProperties} />
+          <circle className={"pc-ball " + (last.scoring ? "pc-in" : "pc-out")} r="0.55" fill="#f97316" stroke="#000" strokeWidth="0.1" style={{ ["--fx" as string]: sx + "px", ["--fy" as string]: sy - 3 + "px", ["--tx" as string]: "25px", ["--ty" as string]: "5.25px" } as React.CSSProperties} />
           {last.scoring ? <circle className="pc-swish" cx="25" cy="5.25" r="1.2" fill="none" stroke="#f5c542" strokeWidth="0.25" /> : null}
           {freshIds.includes(last.id) ? <Burst x={sx} y={sy - 0.5} s={1} text={shotEmote(last)} color={offC} /> : null}
         </g>
       ) : null}
       {other ? <Burst x={25} y={20} s={1} text={/steal/i.test(other.text) ? "🫳 Picked" : "🚫 Rejected"} color={other.teamId === snap.homeId ? homeColor : awayColor} /> : null}
+    </g>
+  );
+}
+
+/** Coach's chalkboard on center court during a stoppage: X's and O's drawn in, with an animated play arrow. */
+function Chalkboard({ kind, text }: { kind: BreakKind; text: string }) {
+  const label = kind === "half" ? "HALFTIME" : kind === "period" ? (/overtime|\bot\b/i.test(text) ? "END OF OT" : "END OF PERIOD") : "TIMEOUT";
+  const team = kind === "timeout" ? (text.match(/^([A-Za-z0-9 .'’-]+?)\s+(?:full |short |20 sec\.? |official )?time ?out/i)?.[1] ?? null) : null;
+  return (
+    <g transform="translate(25 15)" className="ca-board" data-testid="huddle-board" pointerEvents="none">
+      <rect x={-9} y={-5.6} width={18} height={11.2} rx={0.8} fill="rgba(9,36,26,0.92)" stroke="#e8f6ff" strokeWidth={0.25} style={{ filter: "drop-shadow(0 0 0.8px #38e8ff)" }} />
+      <text y={-4} fontSize={1.15} fontWeight={900} textAnchor="middle" fill="#f5c542" letterSpacing={0.1}>{label}</text>
+      {team ? <text y={-2.75} fontSize={0.75} fontWeight={800} textAnchor="middle" fill="#bdf4ff">{team.length > 22 ? team.slice(0, 21) + "…" : team}</text> : null}
+      {([[-5, -1], [-2, 2.5], [3, 2.6], [5.6, -0.6], [0, -1.2]] as [number, number][]).map(([x, y], i) => (
+        <text key={"o" + i} x={x} y={y} fontSize={1.3} fontWeight={900} textAnchor="middle" fill="#fff" className="ca-chalk" style={{ animationDelay: i * 0.18 + "s" }}>O</text>
+      ))}
+      {([[-4, 1.1], [-0.6, 3.7], [4, 0.6], [1.6, -0.3]] as [number, number][]).map(([x, y], i) => (
+        <text key={"x" + i} x={x} y={y} fontSize={1.2} fontWeight={900} textAnchor="middle" fill="#ff8fa3" className="ca-chalk" style={{ animationDelay: 0.9 + i * 0.18 + "s" }}>X</text>
+      ))}
+      <path className="ca-arrow" d="M-5 -1.4 C -3 -3.6, 1 -3.6, 5.2 -1.2" fill="none" stroke="#38e8ff" strokeWidth={0.22} pathLength={1} />
+      <path className="ca-arrow ca-arrow2" d="M-2 2.1 Q 0.5 0.5 2.6 2.2" fill="none" stroke="#f5c542" strokeWidth={0.2} strokeDasharray="0.4 0.3" pathLength={1} />
     </g>
   );
 }

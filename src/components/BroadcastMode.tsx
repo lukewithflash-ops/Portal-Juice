@@ -21,6 +21,8 @@ import { vizFor } from "@/lib/playViz";
 import { calloutFor, periodShort } from "@/lib/broadcast";
 import { pickEmote, playSound } from "@/lib/emotes";
 import { playKind } from "@/lib/tracker";
+import { CourtFx, LullTicker, MiniGame, PropWatch, useIdleSecs } from "@/components/CourtAlive";
+import { elapsedMinutes, livePace } from "@/lib/courtAlive";
 
 const noSub = () => () => {};
 /** Live dwell per play while following the game (replay and scrubbing keep the full 2.3s+). */
@@ -152,6 +154,9 @@ export default function BroadcastMode({
   const poss = snap.situation?.teamId ?? play?.teamId ?? null;
   const vars = { ["--away" as string]: awayColor, ["--home" as string]: homeColor } as React.CSSProperties;
   const ballIcon = sportIcon(league);
+  const hoops = league === "nba" || league === "wnba" || league === "ncaam" || league === "ncaaw";
+  const idle = useIdleSecs(play?.id);
+  const elapsed = hoops ? elapsedMinutes(league, snap.period, snap.clock) : null;
   const clockText = play ? `${/^\d+$/.test(play.period) ? "P" + play.period : play.period} ${play.clock}`.trim() : "";
 
   if (!mounted) return null;
@@ -176,7 +181,7 @@ export default function BroadcastMode({
       </div>
       <div className="bc-pulse mx-3 mt-1 flex-none" data-testid="bc-pulse">
         <WinPulse win={snap.win} awayAbbr={live.awayAbbr} homeAbbr={live.homeAbbr} awayColor={awayColor} homeColor={homeColor} />
-        <SquadSweat />
+        <SquadSweat league={league} elapsed={elapsed} />
       </div>
 
       <div className="bc-stage flex min-h-0 min-w-0 flex-1 flex-col">
@@ -192,9 +197,13 @@ export default function BroadcastMode({
         ) : null}
         <div className="bc-mine"><MineChip league={league} play={play} /></div>
         <GameChatHud league={league} id={id} variant="stage" />
+        {hoops ? <MiniGame snap={snap} awayColor={awayColor} homeColor={homeColor} idle={idle} /> : null}
+        <CourtFx />
+        <PropWatch live={live} />
       </div>
       {play ? (
         <div className="bc-info mx-3 mt-1.5 flex-none">
+          {hoops ? <LullTicker snap={snap} league={league} idle={idle} /> : null}
           <div className="bc-playtext rounded-2xl px-3 py-2" data-testid="bc-playtext">
             {dd ? (
               <div className="flex items-baseline justify-between gap-2" data-testid="bc-dd">
@@ -394,7 +403,7 @@ function WinPulse({ win, awayAbbr, homeAbbr, awayColor, homeColor }: { win: numb
 }
 
 /** Your players on this game, one compact chip each. Flashes green when one clears. */
-function SquadSweat() {
+function SquadSweat({ league, elapsed }: { league: string; elapsed: number | null }) {
   const legs = useGameLegList();
   if (!legs.length) return null;
   return (
@@ -403,9 +412,13 @@ function SquadSweat() {
         const last = l.name.split(/\s+/).slice(-1)[0];
         const cash = l.status === "cleared";
         const out = l.status === "missed";
+        const pace = livePace(l.value, elapsed, league);
+        const fill = l.value != null && l.line > 0 ? (l.value / (l.plus ? l.line + 0.5 : l.line)) * 100 : l.fill;
         return (
-          <span key={l.pickId} className={"bc-sweat-chip tabular" + (cash ? " cash" : out ? " out" : "")}>
+          <span key={l.pickId} className={"bc-sweat-chip tabular" + (cash ? " cash" : out ? " out" : "")} data-testid="prop-pill">
             ⭐ {last} <b>{l.value ?? "–"}</b>/{l.lineText ?? l.line} {l.market}
+            {pace !== null && !l.final ? <span className="bc-pace" data-testid="prop-pace"> · pace {pace}</span> : null}
+            <span className="bc-fill" aria-hidden><i style={{ width: Math.max(0, Math.min(100, fill)) + "%" }} /></span>
           </span>
         );
       })}
