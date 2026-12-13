@@ -74,4 +74,8 @@ const ch = pickChoices(snap);
 assert.equal(ch.length, 4);
 assert.equal(ch[0].name, "LaMelo Ball");
 assert.equal(ch[2].name, "Kyle Kuzma");
+const unnamed = P("makes 16-foot shot", { scoring: true, points: 2, teamId: "h" });
+assert.equal(resolvePick({ kind: "player", id: "1", name: "Kyle Kuzma", teamId: "h", anchorId: anchor.id }, [anchor, unnamed]), null, "waits for ESPN to name the scorer");
+assert.equal(resolvePick({ kind: "player", id: "9", name: "LaMelo Ball", teamId: "a", anchorId: anchor.id }, [anchor, unnamed])!.hit, false, "other team scored = miss");
+assert.equal(resolvePick({ kind: "shot", shot: "2PT", anchorId: anchor.id }, [anchor, unnamed])!.hit, true);
 console.log("court-alive ok");

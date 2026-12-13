@@ -59,6 +59,11 @@ export function resolvePick(pick: MiniPick, plays: LivePlay[]): MiniResult | nul
   if (!next) return null;
   const scorer = scorerOf(next.text);
   const shot = shotType(next);
+  if (pick.kind === "player" && !scorer) {
+    // ESPN hasn't named the scorer yet. The other team scoring is a clear miss; otherwise wait for the name.
+    if (pick.teamId && next.teamId && next.teamId !== pick.teamId) return { hit: false, scorer: null, shot, playId: next.id };
+    return null;
+  }
   const hit = pick.kind === "player" ? !!scorer && sameName(scorer, pick.name) : pick.shot === shot;
   return { hit, scorer, shot, playId: next.id };
 }
