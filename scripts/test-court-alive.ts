@@ -1,3 +1,4 @@
+import { choreoFrame, crewPhase, possessionAfter, dist, RIM, COURT_X, COURT_Y, SET_NAMES } from "../src/lib/courtAlive";
 import assert from "node:assert/strict";
 import { breakKind, currentBreak, elapsedMinutes, foulTrouble, livePace, pickChoices, resolvePick, scoringRun, scorerOf, shotType, teamShooting, tickerItems, winSwing } from "../src/lib/courtAlive";
 import type { LiveBox, LivePlay, LivePlayer, LiveSnap } from "../src/lib/live";
@@ -79,3 +80,76 @@ assert.equal(resolvePick({ kind: "player", id: "1", name: "Kyle Kuzma", teamId: 
 assert.equal(resolvePick({ kind: "player", id: "9", name: "LaMelo Ball", teamId: "a", anchorId: anchor.id }, [anchor, unnamed])!.hit, false, "other team scored = miss");
 assert.equal(resolvePick({ kind: "shot", shot: "2PT", anchorId: anchor.id }, [anchor, unnamed])!.hit, true);
 console.log("court-alive ok");
+
+// ---------- Play choreography ----------
+{
+  type F = ReturnType<typeof choreoFrame>;
+  const inBounds = (f: F, maxY = 45) => [...f.off, ...f.def, f.ball].every(([x, y]) => x >= COURT_X[0] && x <= COURT_X[1] && y >= COURT_Y[0] && y <= maxY);
+  const seeds = ["401", "402", "403", "404", "405", "406", "abc", "777777", "9"];
+  const setsSeen = new Set<string>();
+  const passKinds = new Set<string>();
+  for (const seed of seeds) for (const flip of [false, true]) for (const maxY of [45, 30]) {
+    let prev: F | null = null;
+    for (let t = 0; t < 160; t++) {
+      const f = choreoFrame(seed, t, flip, maxY);
+      setsSeen.add(f.set);
+      assert.ok(inBounds(f, maxY), "court bounds " + seed + " t" + t + " " + f.set);
+      assert.equal(f.off.length, 5); assert.equal(f.def.length, 5);
+      assert.deepEqual(f, choreoFrame(seed, t, flip, maxY), "deterministic");
+      assert.ok(f.holder >= 0 && f.holder < 5);
+      assert.ok(f.cue.length > 0 && f.name === SET_NAMES[f.set]);
+      if (prev) {
+        // Ball continuity: the ball only changes hands on a pass, and every pass comes from the previous holder.
+        if (f.holder !== prev.holder) assert.ok(f.pass, "hand change without a pass " + f.set + " b" + f.beat);
+        if (f.pass) { assert.equal(f.pass.from, prev.holder, "pass from the holder " + f.set + " b" + f.beat); assert.notEqual(f.pass.to, f.pass.from, "no pass to self"); passKinds.add(f.pass.kind); }
+        // Multi-beat progression: beat advances by one inside a set, or a new set starts at beat 0.
+        assert.ok((f.set === prev.set && f.beat === prev.beat + 1) || f.beat === 0, "beat progression");
+      }
+      // No ping-pong: never pass on consecutive beats more than twice in a row.
+      // On-ball defense: between the handler and the rim unless screened (trail).
+      if (f.trail !== f.holder && f.closeout !== f.holder && !f.help.length) assert.ok(dist(f.def[f.holder], RIM) < dist(f.off[f.holder], RIM), "on-ball D sits between ball and rim " + f.set + " b" + f.beat);
+      if (f.trail !== null) assert.ok(dist(f.def[f.trail], RIM) > dist(f.off[f.trail], RIM), "trailing over the screen");
+      if (f.closeout !== null) assert.ok(dist(f.def[f.closeout], f.off[f.closeout]) < 1.5, "hard closeout");
+      for (const h of f.help) assert.ok(dist(f.def[h], RIM) < dist(f.off[h], RIM) - 3 && Math.abs(f.def[h][0] - 25) < 10, "help sags into the paint");
+      if (f.screen) assert.ok(dist(f.off[f.screen.by], f.off[f.screen.on]) < 4.5 || dist(f.off[f.screen.by], f.def[f.screen.on]) < 3, "screener next to the screened");
+      prev = f;
+    }
+  }
+  assert.deepEqual([...setsSeen].sort(), ["drive", "horns", "pindown", "pnr", "transition"], "all five sets run");
+  for (const k of ["entry", "kick", "roller", "swing", "handoff", "backdoor", "catch", "reset"]) assert.ok(passKinds.has(k), "pass reason " + k);
+  // Dribble beats between passes: across a full cycle most beats are carries, not passes.
+  let passes = 0, run = 0, maxRun = 0;
+  for (let t = 0; t < 60; t++) { const f = choreoFrame("401", t, false); if (f.pass) { passes++; run++; } else run = 0; maxRun = Math.max(maxRun, run); }
+  assert.ok(passes < 60 * 0.45, "not ping-ponging: " + passes + " passes in 60 beats");
+  assert.ok(maxRun <= 2, "never 3 passes in a row");
+  // Transition first on a possession flip, then a half-court set; no flip goes straight into a set.
+  assert.equal(choreoFrame("401", 0, true).set, "transition");
+  assert.ok(choreoFrame("401", 0, true).off[0][1] > 40, "PG brings it across half-court");
+  assert.notEqual(choreoFrame("401", 4, true).set, "transition");
+  assert.notEqual(choreoFrame("401", 0, false).set, "transition");
+  // PnR beats: screen, then curl + roll, then roller/corner.
+  let pnrSeed = seeds.find((s) => choreoFrame(s, 0, false).set === "pnr")!;
+  const pnr = Array.from({ length: 8 }, (_, t) => choreoFrame(pnrSeed, t, false));
+  assert.ok(pnr[2].screen && pnr[2].screen.by === 4 && pnr[2].screen.on === 0, "big screens the handler");
+  assert.equal(pnr[2].hedge, 4, "screener's man hedges");
+  assert.ok(pnr[4].off[4][1] < pnr[2].off[4][1] - 10, "big rolls to the rim");
+  assert.ok(pnr[5].pass && (pnr[5].pass.kind === "roller" || pnr[5].pass.kind === "kick"));
+  // Break / huddle override and hold on the real play.
+  assert.equal(crewPhase({ brk: "timeout", tick: 50, hold: 1, seed: "1", flip: false }).phase, "huddle");
+  assert.equal(crewPhase({ brk: "half", tick: 0, hold: 3, seed: "1", flip: true }).phase, "huddle");
+  assert.equal(crewPhase({ brk: null, tick: 2, hold: 3, seed: "1", flip: false }).phase, "hold", "real shot held first");
+  const ph = crewPhase({ brk: null, tick: 3, hold: 3, seed: "1", flip: true });
+  assert.ok(ph.phase === "play" && ph.frame.set === "transition" && ph.frame.beat === 0);
+  // Possession after real plays.
+  const pp = (text: string, o: Partial<LivePlay> = {}) => possessionAfter(P(text, { teamId: "h", ...o }), "h", "a");
+  assert.equal(pp("Kyle Kuzma makes 12-foot jumper", { scoring: true, points: 2 }), "a", "made bucket flips");
+  assert.equal(pp("Kyle Kuzma misses 12-foot jumper"), "h");
+  assert.equal(pp("Kyle Kuzma defensive rebound"), "h");
+  assert.equal(pp("Jordan Poole bad pass (LaMelo Ball steals)"), "a", "turnover flips");
+  assert.equal(pp("Naz Reid makes free throw 1 of 2", { scoring: true, points: 1 }), "h", "still at the line");
+  assert.equal(pp("Naz Reid makes free throw 2 of 2", { scoring: true, points: 1 }), "a");
+  assert.equal(pp("Kyle Kuzma personal foul"), "a");
+  assert.equal(possessionAfter(P("Official timeout"), "h", "a"), null);
+  console.log("court choreography ok");
+}
+

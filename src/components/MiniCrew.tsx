@@ -6,7 +6,8 @@
  * Transform/opacity CSS only; reduced motion freezes everything.
  */
 import type { LivePlay, LivePlayer, LiveSnap } from "@/lib/live";
-import { currentBreak, floorPlayers, sameName, winSwing, type BreakKind } from "@/lib/courtAlive";
+import { useEffect, useState } from "react";
+import { BEAT_MS, crewPhase, currentBreak, floorPlayers, possessionAfter, sameName, winSwing, type BreakKind } from "@/lib/courtAlive";
 import { useCourt } from "@/components/courtStore";
 import { namedPlayer } from "@/lib/playViz";
 import { useGameLegList } from "@/components/YourPlayers";
@@ -131,9 +132,10 @@ export function JerseySprite({ x, y, s, color, num, active, dim, delay = 0, mood
 }
 
 /** Basketball: 10 on the floor, 5 per side. Offense = team of the newest play; the newest shooter stands at ESPN's real spot. Older shots are faint markers.
- * Never frozen: idle drift + a perimeter ball swing between plays, huddles + chalkboard on timeouts/breaks, a momentum glow,
- * heat rings on your prop players, and the ★ YOUR PICK spotlight that stays on your mini-game player until the next bucket. */
-export function CourtCrew({ snap, awayColor, homeColor, freshIds, scale = 1 }: { snap: LiveSnap; awayColor: string; homeColor: string; freshIds: string[]; /** Sprite size multiplier: the tall portrait court draws players bigger. */ scale?: number }) {
+ * Never frozen: after each real play is held for a few beats the floor runs real half-court sets (pick-and-roll, drive-and-kick,
+ * pin-down, horns, a fast-break push when possession flips) with a purposeful ball and a reactive defense; huddles + chalkboard
+ * on timeouts/breaks, a momentum glow, heat rings on your prop players, and the ★ YOUR PICK spotlight until the next bucket. */
+export function CourtCrew({ snap, awayColor, homeColor, freshIds, scale = 1, maxY = 45 }: { snap: LiveSnap; awayColor: string; homeColor: string; freshIds: string[]; /** Sprite size multiplier: the tall portrait court draws players bigger. */ scale?: number; /** Deepest floor y the players may use. */ maxY?: number }) {
   const legs = useGameLegList();
   const { pick, result } = useCourt();
   const shots = snap.plays.filter(isShot).slice(-24);
@@ -143,11 +145,9 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds, scale = 1 }: {
   const lastPlay = [...snap.plays].reverse().find((p) => p.teamId);
   const offHome = (lastPlay?.teamId ?? last?.teamId) === snap.homeId;
   const offC = offHome ? homeColor : awayColor;
-  const defC = offHome ? awayColor : homeColor;
   const offAbbr = offHome ? snap.homeAbbr : snap.awayAbbr;
-  const defAbbr = offHome ? snap.awayAbbr : snap.homeAbbr;
-  const offPl = floorPlayers(snap.boxes.find((b) => b.abbr === offAbbr));
-  const defPl = floorPlayers(snap.boxes.find((b) => b.abbr === defAbbr));
+  const homePl = floorPlayers(snap.boxes.find((b) => b.abbr === snap.homeAbbr));
+  const awayPl = floorPlayers(snap.boxes.find((b) => b.abbr === snap.awayAbbr));
   const other = [...snap.plays].reverse().slice(0, 3).find((p) => /steal|block/i.test(p.text) && freshIds.includes(p.id));
   const shooterNow = !brk && !!last && lastPlay === last;
   const sx = last ? Math.max(1.5, Math.min(48.5, last.x as number)) : 0;
@@ -160,18 +160,36 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds, scale = 1 }: {
   const handler = si >= 0 ? si : 0;
   const shooterName = shooterNow && last ? namedPlayer(last.text) : null;
   const shooterNum = shooterName ? jerseyOf(snap, shooterName, offAbbr) : null;
+
+  // Beat clock: restarts on every new ESPN play, frozen on a break or with reduced motion.
+  const seed = newest?.id ?? "0";
+  const [beat, setBeat] = useState<{ seed: string; tick: number }>({ seed, tick: 0 });
+  useEffect(() => {
+    if (brk) return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => setBeat((b) => (b.seed === seed ? { seed, tick: b.tick + 1 } : { seed, tick: 1 })), BEAT_MS);
+    return () => window.clearInterval(id);
+  }, [seed, brk]);
+  const tick = beat.seed === seed ? beat.tick : 0;
+  const possId = lastPlay ? possessionAfter(lastPlay, snap.homeId, snap.awayId) : null;
+  const flip = !!possId && !!lastPlay?.teamId && possId !== lastPlay.teamId;
+  const plan = crewPhase({ brk, tick, hold: shooterNow ? 3 : 1, seed, flip, maxY });
+  const fr = plan.phase === "play" ? plan.frame : null;
+  const homeOff = fr ? (possId ?? lastPlay?.teamId) === snap.homeId : offHome;
+  const offColor = homeOff ? homeColor : awayColor;
+
   // Huddles: each side jogs to its own sideline during a timeout / break.
   const hud = (cx: number, i: number): [number, number] => { const a = (i / 5) * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(a) * 2.6, 23 + Math.sin(a) * 2.6]; };
-  const offAt = (i: number): [number, number] => brk ? hud(offHome ? 45 : 5, i) : i === si && shooterNow ? [sx, sy] : OFF[i];
-  const defAt = (i: number): [number, number] => brk ? hud(offHome ? 5 : 45, i) : DEF[i];
+  const offAt = (i: number): [number, number] => brk ? hud(offHome ? 45 : 5, i) : fr ? fr.off[i] : i === si && shooterNow ? [sx, sy] : OFF[i];
+  const defAt = (i: number): [number, number] => brk ? hud(offHome ? 5 : 45, i) : fr ? fr.def[i] : DEF[i];
   const isLeg = (p?: LivePlayer) => !!p && legs.some((l) => (l.athleteId && l.athleteId === p.id) || mentions(p.name, l.name));
   const isPick = (p?: LivePlayer) => !!p && pick?.kind === "player" && (pick.id === p.id || sameName(p.name, pick.name));
   const sw = winSwing(snap.win);
   const glowC = sw ? (sw.side === "home" ? homeColor : awayColor) : null;
-  const pickOnFloor = pick?.kind === "player" && [...offPl, ...defPl].some((p) => isPick(p));
+  const pickOnFloor = pick?.kind === "player" && [...homePl, ...awayPl].some((p) => isPick(p));
   const hitNow = result?.hit && pick?.kind === "player";
   const spots: React.ReactNode[] = [];
-  const sprite = (key: string, at: [number, number], p: LivePlayer | undefined, el: React.ReactNode, i: number) => {
+  const sprite = (key: string, at: [number, number], p: LivePlayer | undefined, el: React.ReactNode) => {
     const spot = isPick(p);
     const heat = isLeg(p);
     if (spot) {
@@ -181,8 +199,8 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds, scale = 1 }: {
             <ellipse className="ca-spot ca-spot2" rx={3.2} ry={1.25} fill="none" stroke="#f5c542" strokeWidth={0.22} />
             <path className="ca-beam" d="M-1.6 -4.6 L1.6 -4.6 L2.6 0 L-2.6 0 Z" fill="url(#ca-beam)" />
           </g>,
-          // The tag is drawn in the top layer (after every sprite, shooter tag and burst) so no player can ever sit on it.
-          <g key={"stag" + key} transform={"translate(" + Math.max(4.6, Math.min(45.4, at[0])).toFixed(2) + " " + (at[1] - 5.6 >= 1.4 ? at[1] - 5.6 : at[1] + 2.5).toFixed(2) + ")"} data-testid="pick-tag" pointerEvents="none">
+          // The tag is drawn in the top layer (after every sprite, shooter tag and burst) so no player can ever sit on it; it rides with the player.
+          <g key={"stag" + key} className="js-wrap" style={{ transform: "translate(" + Math.max(4.6, Math.min(45.4, at[0])).toFixed(2) + "px, " + (at[1] - 5.6 >= 1.4 ? at[1] - 5.6 : at[1] + 2.5).toFixed(2) + "px)" }} data-testid="pick-tag" pointerEvents="none">
             <g className="ca-picktag" transform="translate(0 0)">
               <rect x={-4.3} y={-1.05} width={8.6} height={1.6} rx={0.8} fill="rgba(11,6,24,0.94)" stroke="#f5c542" strokeWidth={0.16} />
               <text y={0.12} fontSize={0.95} fontWeight={900} textAnchor="middle" fill="#fde68a">★ YOUR PICK</text>
@@ -191,14 +209,27 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds, scale = 1 }: {
       );
     }
     return (
-      <g key={key} className={brk ? "" : "ca-drift"} style={{ animationDelay: (i * 0.7).toFixed(1) + "s" }}>
+      <g key={key}>
         {heat ? <g className="js-wrap" style={{ transform: "translate(" + at[0].toFixed(2) + "px, " + at[1].toFixed(2) + "px)" }}><ellipse className="ca-heat" rx={2.1} ry={0.8} fill="none" stroke="#ff5a1f" strokeWidth={0.22} data-testid="prop-heat-ring" /></g> : null}
         {el}
       </g>
     );
   };
+  // One sprite per real player, keyed by team, so when possession flips they run from offense spots to defense spots.
+  const team = (home: boolean) => {
+    const pl = home ? homePl : awayPl;
+    const color = home ? homeColor : awayColor;
+    const onO = home === homeOff;
+    return [0, 1, 2, 3, 4].map((i) => {
+      const at = onO ? offAt(i) : defAt(i);
+      const shooter = !fr && onO && i === si && shooterNow;
+      const mood = shooter ? (last!.scoring ? "jump" : "sad") : !onO && fr?.closeout === i ? "jump" : "idle";
+      const active = !brk && onO && (fr ? fr.holder === i : i === handler);
+      return sprite((home ? "h" : "a") + i, at, pl[i], <JerseySprite x={at[0]} y={at[1]} s={(shooter ? 1.4 : onO ? 1.1 : 1.05) * scale} color={color} num={shooter && shooterNum ? shooterNum : pl[i]?.jersey ?? null} active={active} dim={!brk && !onO} mood={mood} delay={i * 190 + (onO ? 90 : 0)} />);
+    });
+  };
   return (
-    <g className={"pc-crew" + (brk ? " ca-huddle" : "")} data-testid="court-crew" data-break={brk ?? undefined}>
+    <g className={"pc-crew" + (brk ? " ca-huddle" : "") + (fr ? " ca-play" : "")} data-testid="court-crew" data-break={brk ?? undefined} data-phase={plan.phase}>
       <defs>
         <linearGradient id="ca-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#38e8ff" stopOpacity="0" /><stop offset="1" stopColor="#38e8ff" stopOpacity="0.35" /></linearGradient>
         {glowC ? <radialGradient id="ca-mo" cx="50%" cy="30%" r="70%"><stop offset="0" stopColor={glowC} stopOpacity={Math.min(0.32, 0.08 + sw!.delta / 100)} /><stop offset="1" stopColor={glowC} stopOpacity="0" /></radialGradient> : null}
@@ -210,25 +241,35 @@ export function CourtCrew({ snap, awayColor, homeColor, freshIds, scale = 1 }: {
         const y = Math.max(0.5, Math.min(31.5, p.y as number));
         return p.scoring ? <circle key={p.id} cx={x} cy={y} r="0.45" fill={color} opacity="0.5" /> : <path key={p.id} d={"M" + (x - 0.35) + " " + (y - 0.35) + " l0.7 0.7 m0 -0.7 l-0.7 0.7"} stroke={color} strokeWidth="0.18" opacity="0.45" />;
       })}
-      {DEF.map((_, i) => { const at = defAt(i); return sprite("d" + i, at, defPl[i], <JerseySprite x={at[0]} y={at[1]} s={1.05 * scale} color={defC} num={defPl[i]?.jersey ?? null} dim={!brk} delay={i * 210} />, i); })}
-      {OFF.map((_, i) => {
-        const at = offAt(i);
-        const shooter = i === si && shooterNow;
-        return sprite("o" + i, at, offPl[i], <JerseySprite x={at[0]} y={at[1]} s={(shooter ? 1.4 : 1.1) * scale} color={offC} num={shooter && shooterNum ? shooterNum : offPl[i]?.jersey ?? null} active={!brk && i === handler} mood={shooter ? (last!.scoring ? "jump" : "sad") : "idle"} delay={i * 190 + 90} />, i + 5);
-      })}
+      {fr?.screen ? (
+        <g key={"scr" + tick} className="ca-screen" transform={"translate(" + fr.screen.at[0].toFixed(2) + " " + (fr.screen.at[1] + 0.5).toFixed(2) + ")"} pointerEvents="none" data-testid="screen-cue">
+          <line x1={-1.3} y1={0} x2={1.3} y2={0} stroke="#e8f6ff" strokeWidth={0.32} strokeLinecap="round" />
+          <text y={1.25} fontSize={0.72} fontWeight={900} textAnchor="middle" fill="#e8f6ff" letterSpacing={0.05}>SCREEN</text>
+        </g>
+      ) : null}
+      {team(!homeOff)}
+      {team(homeOff)}
       {pick?.kind === "player" && !pickOnFloor ? (
         <g transform={"translate(" + (pick.teamId === snap.homeId ? 47 : 3) + " 29)"} data-testid="pick-spotlight" data-bench="1" pointerEvents="none">
           <ellipse className="ca-spot" rx={2.4} ry={0.9} fill="rgba(56,232,255,0.12)" stroke="#38e8ff" strokeWidth={0.26} />
           <text y={-1.6} fontSize={0.95} fontWeight={900} textAnchor="middle" fill="#fde68a" style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,.8)", strokeWidth: 0.25 }}>★ {lastName(pick.name)} (bench)</text>
         </g>
       ) : null}
-      {!brk && newest ? (
-        <g key={"sw" + newest.id} className="ca-swingwrap" pointerEvents="none" data-testid="ambient-ball">
-          <circle className="ca-swing" r="0.5" fill="#f97316" stroke="#000" strokeWidth="0.1" />
+      {fr?.pass ? <line key={"zip" + tick} className="ca-zip" x1={fr.pass.fromAt[0] + 0.7} y1={fr.pass.fromAt[1] - 0.6} x2={fr.ball[0]} y2={fr.ball[1]} stroke="#fdba74" strokeWidth={0.22} strokeLinecap="round" pointerEvents="none" data-testid="pass-zip" /> : null}
+      {fr ? (
+        <g className="js-wrap ca-ball" style={{ transform: "translate(" + fr.ball[0].toFixed(2) + "px, " + fr.ball[1].toFixed(2) + "px)", transitionDuration: fr.pass ? "420ms" : "1000ms", transitionTimingFunction: fr.pass ? "cubic-bezier(.2,.8,.3,1)" : "cubic-bezier(.45,.05,.35,1)" }} pointerEvents="none" data-testid="ambient-ball" data-holder={fr.holder} data-pass={fr.pass?.kind}>
+          <circle className={fr.dribble ? "ca-dribble" : undefined} r="0.5" fill="#f97316" stroke="#000" strokeWidth="0.1" />
+        </g>
+      ) : null}
+      {fr ? (
+        <g className="ca-setlabel" pointerEvents="none" data-testid="play-set" data-set={fr.set} data-beat={fr.beat}>
+          <text key={fr.set + fr.beat} className="ca-cue" x={1.2} y={1.7} fontSize={0.95} fontWeight={900} fill="#bdf4ff" style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,.75)", strokeWidth: 0.22 }}>
+            <tspan fill={offColor}>▶ </tspan>{fr.name} · <tspan fill="#fff" fontWeight={700}>{fr.cue}</tspan>
+          </text>
         </g>
       ) : null}
       {brk ? <Chalkboard kind={brk} text={newest?.text ?? ""} /> : null}
-      {shooterNow && last ? (
+      {shooterNow && last && !fr ? (
         <g className="pc-newest" key={last.id}>
           <Tag x={sx} y={Math.max(2, sy - 6.2)} fs={1.6} name={shooterName} hot={freshIds.includes(last.id)} color={offC} />
           <circle className={"pc-ball " + (last.scoring ? "pc-in" : "pc-out")} r="0.55" fill="#f97316" stroke="#000" strokeWidth="0.1" style={{ ["--fx" as string]: sx + "px", ["--fy" as string]: sy - 3 + "px", ["--tx" as string]: "25px", ["--ty" as string]: "5.25px" } as React.CSSProperties} />

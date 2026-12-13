@@ -207,3 +207,187 @@ export function tickerItems(snap: LiveSnap, league: string): TickerItem[] {
   return out;
 }
 const lastOf = (n: string) => n.trim().split(/\s+/).slice(-1)[0];
+
+
+/* ---------------- Live-court play choreography ----------------
+ * Between ESPN plays the floor runs real half-court sets (illustrative, not tracking): high pick-and-roll,
+ * drive-and-kick, pin-down, horns split-cut, and a transition push when possession flips. Pure + deterministic:
+ * the same seed (newest ESPN play id) and beat always give the same frame. Court units are ESPN feet, rim at (25, 5.25).
+ * Offense roles: 0 PG, 1 left wing, 2 right wing, 3 PF, 4 C. Defender i guards offense role i. */
+export type Pt = [number, number];
+export type SetKind = "transition" | "pnr" | "drive" | "pindown" | "horns";
+export type PassKind = "entry" | "kick" | "roller" | "swing" | "handoff" | "backdoor" | "catch" | "reset";
+export const BEAT_MS = 1100;
+export const RIM: Pt = [25, 5.25];
+export const COURT_X: [number, number] = [2, 48];
+export const COURT_Y: [number, number] = [2, 45];
+
+type Beat = { o: Pt[]; h: number; cue: string; pass?: PassKind; drib?: boolean; screen?: { by: number; on: number }; drive?: number; help?: number[]; closeout?: number; trail?: number; hedge?: number };
+
+export const SET_NAMES: Record<SetKind, string> = { transition: "Fast break", pnr: "High pick-and-roll", drive: "Drive-and-kick", pindown: "Pin-down screen", horns: "Horns split-cut" };
+const HALF_ORDER: SetKind[] = ["pnr", "drive", "pindown", "horns"];
+
+const TRANSITION: Beat[] = [
+  { o: [[25, 44], [10, 41], [40, 41], [31, 45], [19, 45]], h: 0, drib: true, cue: "Push it up the floor" },
+  { o: [[25, 37], [6, 31], [44, 31], [30, 41], [21, 40]], h: 0, drib: true, cue: "Wings fill the lanes" },
+  { o: [[25, 32], [6, 21], [44, 21], [30, 34], [24, 31]], h: 0, drib: true, cue: "Big trails the play" },
+  { o: [[25, 30], [8, 20], [42, 20], [5, 8], [31, 9]], h: 0, drib: true, cue: "Into the half-court set" },
+];
+
+function setBeats(kind: SetKind, v: 0 | 1): Beat[] {
+  switch (kind) {
+    case "transition": return TRANSITION;
+    case "pnr": return [
+      { o: [[25, 32], [7, 19], [43, 19], [4, 6], [31, 9]], h: 0, drib: true, cue: "Handler brings it to the top" },
+      { o: [[24, 30], [7, 19], [44, 14], [4, 6], [28, 25]], h: 0, drib: true, cue: "Big sprints up to screen" },
+      { o: [[23.5, 29], [7, 19], [46, 7], [4, 6], [26.2, 27.2]], h: 0, drib: true, screen: { by: 4, on: 0 }, hedge: 4, cue: "Hard screen at the top" },
+      { o: [[29, 23], [8, 22], [46, 7], [4, 6], [27, 19]], h: 0, drib: true, trail: 0, hedge: 4, cue: "Curls downhill, big rolls" },
+      { o: [[31, 16], [8, 22], [46, 7], [5, 9], [25.5, 10]], h: 0, drib: true, drive: 0, help: [2], cue: "Turns the corner, help tags the roll" },
+      v === 0
+        ? { o: [[31, 16], [8, 22], [46, 8], [5, 9], [25, 8]], h: 4, pass: "roller", cue: "Hits the roller in the paint" }
+        : { o: [[31, 16], [8, 22], [45, 8], [5, 9], [25, 9]], h: 2, pass: "kick", closeout: 2, cue: "Kick to the open corner" },
+      v === 0
+        ? { o: [[27, 27], [8, 21], [44, 12], [5, 12], [27, 9]], h: 0, pass: "reset", cue: "Big kicks it back out" }
+        : { o: [[34, 25], [8, 21], [45, 8], [5, 12], [28, 10]], h: 0, pass: "swing", cue: "Swing off the closeout" },
+      { o: [[25, 30], [8, 20], [42, 20], [4, 6], [31, 8]], h: 0, drib: true, cue: "Reset at the top" },
+    ];
+    case "drive": return [
+      { o: [[25, 30], [8, 20], [42, 20], [4, 6], [31, 7]], h: 0, drib: true, cue: "Probing at the top" },
+      { o: [[25, 29], [8, 20], [41, 21], [4, 6], [31, 7]], h: 2, pass: "swing", cue: "Swing to the wing" },
+      { o: [[24, 28], [8, 20], [40, 20], [4, 6], [33, 6]], h: 2, drib: true, cue: "Wing sizes up the closeout" },
+      { o: [[18, 27], [7, 17], [33, 13], [4, 6], [37, 6]], h: 2, drib: true, drive: 2, help: [1], cue: "Attacks the lane, help collapses" },
+      { o: [[16, 27], [5, 15], [29, 10], [4, 6], [38, 6]], h: 1, pass: "kick", closeout: 1, cue: "Kick-out to the open shooter" },
+      { o: [[22, 29], [5, 15], [30, 14], [4, 6], [35, 7]], h: 0, pass: "swing", cue: "Swing off the hard closeout" },
+      { o: [[25, 30], [8, 20], [42, 20], [4, 6], [31, 7]], h: 0, drib: true, cue: "Reset at the top" },
+    ];
+    case "pindown": return [
+      { o: [[33, 27], [21, 6], [46, 7], [15, 11], [31, 15]], h: 0, drib: true, cue: "Guard waits on the wing" },
+      { o: [[33, 26], [20, 6.5], [46, 7], [17, 9], [31, 15]], h: 0, drib: true, screen: { by: 3, on: 1 }, hedge: 3, cue: "Big sets the pin-down" },
+      { o: [[33, 26], [15, 15], [46, 7], [17, 10], [31, 15]], h: 0, drib: true, trail: 1, hedge: 3, cue: "Shooter curls off the screen" },
+      { o: [[33, 26], [12, 24], [46, 7], [18, 12], [31, 15]], h: 1, pass: "catch", closeout: 1, cue: "Catch-and-shoot window" },
+      { o: [[31, 23], [12, 24], [46, 7], [20, 7], [31, 14]], h: 1, closeout: 1, cue: "Defense closes out, screener slips" },
+      { o: [[26, 29], [9, 20], [44, 12], [20, 7], [31, 10]], h: 0, pass: "reset", cue: "Ball back to the top" },
+      { o: [[25, 30], [8, 20], [42, 20], [5, 8], [31, 8]], h: 0, drib: true, cue: "Reset at the top" },
+    ];
+    case "horns": return [
+      { o: [[25, 31], [4, 6], [46, 6], [19, 19], [31, 19]], h: 0, drib: true, cue: "Horns: bigs at both elbows" },
+      { o: [[25, 30], [4, 6], [46, 6], [19, 19], [31, 20]], h: 4, pass: "entry", cue: "Entry pass to the elbow" },
+      { o: [[30, 23], [4, 6], [38, 15], [19, 19], [31, 20]], h: 4, cue: "Guards split off the post" },
+      v === 0
+        ? { o: [[33, 21], [4, 6], [28, 8], [19, 19], [31, 20]], h: 0, pass: "handoff", cue: "Handoff, wing cuts backdoor" }
+        : { o: [[37, 25], [4, 6], [27, 8], [19, 19], [31, 20]], h: 2, pass: "backdoor", help: [1], drive: 2, cue: "Backdoor bounce pass" },
+      v === 0
+        ? { o: [[35, 16], [4, 7], [44, 9], [18, 14], [31, 21]], h: 0, drib: true, drive: 0, help: [2], cue: "Turns the corner off the handoff" }
+        : { o: [[37, 25], [5, 9], [27, 8], [19, 19], [31, 20]], h: 1, pass: "kick", closeout: 1, cue: "Help comes, kick to the corner" },
+      v === 0
+        ? { o: [[35, 16], [4, 7], [44, 9], [18, 14], [31, 21]], h: 2, pass: "kick", closeout: 2, cue: "Kick-out to the corner" }
+        : { o: [[30, 28], [8, 13], [30, 12], [19, 19], [31, 20]], h: 1, drib: true, cue: "Shooter rips past the closeout" },
+      { o: [[26, 29], [7, 15], [42, 16], [19, 19], [31, 17]], h: 0, pass: "reset", cue: "Kick it back out, reset up top" },
+    ];
+  }
+}
+
+export type ChoreoFrame = {
+  set: SetKind; name: string; beat: number; beats: number; cue: string; variant: 0 | 1;
+  off: Pt[]; def: Pt[]; holder: number; ball: Pt; dribble: boolean;
+  pass: { from: number; to: number; kind: PassKind; fromAt: Pt } | null;
+  screen: { by: number; on: number; at: Pt } | null;
+  drive: number | null; help: number[]; closeout: number | null; trail: number | null; hedge: number | null;
+};
+
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
+const len = (a: Pt) => Math.hypot(a[0], a[1]) || 1;
+/** Step from a toward b by d feet (never past b). */
+const toward = (a: Pt, b: Pt, d: number): Pt => { const v = sub(b, a); const l = len(v); const k = Math.min(d, l * 0.9) / l; return [a[0] + v[0] * k, a[1] + v[1] * k]; };
+const mix = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** Keep a spot on the floor. A short (wide) court squeezes the deep half-court into its height. */
+export function clampSpot(p: Pt, maxY = COURT_Y[1]): Pt {
+  let y = p[1];
+  if (maxY < COURT_Y[1] && y > 26) y = 26 + ((y - 26) * (maxY - 26)) / (COURT_Y[1] - 26);
+  return [Math.max(COURT_X[0], Math.min(COURT_X[1], p[0])), Math.max(COURT_Y[0], Math.min(maxY, y))];
+}
+
+/** Reactive defense: on-ball stays between the ball and the rim, fights over screens (contact / trail), the screener's man
+ * hedges, weak-side help sags into the paint on a drive, and the shooter's man closes out hard on the catch. */
+export function guardSpots(o: Pt[], b: Pick<Beat, "h" | "screen" | "drive" | "help" | "closeout" | "trail" | "hedge">): Pt[] {
+  const ball = o[b.h];
+  return o.map((m, i): Pt => {
+    if (b.closeout === i) return toward(m, RIM, 1.2);
+    if (b.help?.includes(i)) {
+      const d = o[b.drive ?? b.h];
+      const side = m[0] < d[0] ? -1 : 1;
+      return [ (d[0] + RIM[0]) / 2 + side * 1.4, d[1] * 0.55 + RIM[1] * 0.45 + 1 ];
+    }
+    if (b.hedge === i) { const out = sub(ball, RIM); const l = len(out); return [ (m[0] + ball[0]) / 2 + (out[0] / l) * 0.9, (m[1] + ball[1]) / 2 + (out[1] / l) * 0.9 ]; }
+    if (b.trail === i) { const away = sub(m, RIM); const l = len(away); return [m[0] + (away[0] / l) * 1.4, m[1] + (away[1] / l) * 1.4]; }
+    if (b.screen && b.screen.on === i) return mix(toward(m, RIM, 2), o[b.screen.by], 0.35);
+    if (i === b.h) return toward(m, RIM, 2.0);
+    return mix(toward(m, RIM, 2.8), ball, 0.12);
+  });
+}
+
+/** Frame of the choreography at a given beat after the hold on the newest ESPN play. flip = possession changed hands. */
+export function choreoFrame(seed: string, tick: number, flip: boolean, maxY = COURT_Y[1]): ChoreoFrame {
+  const h = hashStr(seed || "0");
+  let t = Math.max(0, Math.floor(tick));
+  let kind: SetKind, v: 0 | 1, beats: Beat[];
+  if (flip && t < TRANSITION.length) { kind = "transition"; v = 0; beats = TRANSITION; }
+  else {
+    if (flip) t -= TRANSITION.length;
+    let k = h % HALF_ORDER.length;
+    v = ((h >>> 4) & 1) as 0 | 1;
+    for (;;) {
+      kind = HALF_ORDER[k % HALF_ORDER.length];
+      beats = setBeats(kind, v);
+      if (t < beats.length) break;
+      t -= beats.length; k++; v = (v ^ 1) as 0 | 1;
+    }
+  }
+  const b = beats[t];
+  const prev = t > 0 ? beats[t - 1] : null;
+  const off = b.o.map((p) => clampSpot(p, maxY));
+  const def = guardSpots(off, b).map((p) => clampSpot(p, maxY));
+  const handAt = off[b.h];
+  const from = prev ? prev.h : 0;
+  return {
+    set: kind, name: SET_NAMES[kind], beat: t, beats: beats.length, cue: b.cue, variant: v,
+    off, def, holder: b.h, ball: clampSpot([handAt[0] + 0.7, handAt[1] - 0.6], maxY), dribble: !!b.drib,
+    pass: b.pass ? { from, to: b.h, kind: b.pass, fromAt: clampSpot(prev ? prev.o[from] : off[from], maxY) } : null,
+    screen: b.screen ? { ...b.screen, at: off[b.screen.by] } : null,
+    drive: b.drive ?? null, help: b.help ?? [], closeout: b.closeout ?? null, trail: b.trail ?? null, hedge: b.hedge ?? null,
+  };
+}
+
+/** Which team has the ball after an ESPN play (team id), from the play's own text. */
+export function possessionAfter(p: { text: string; typeText?: string; teamId: string | null; scoring: boolean; points: number }, homeId: string, awayId: string): string | null {
+  if (!p.teamId) return null;
+  const other = p.teamId === homeId ? awayId : homeId;
+  const t = ((p.typeText ?? "") + " " + p.text).toLowerCase();
+  if (/free throw/.test(t)) {
+    const m = t.match(/(\d) of (\d)/);
+    const last = !m || m[1] === m[2];
+    return last && p.scoring ? other : p.teamId;
+  }
+  if (p.scoring && p.points > 0) return other;
+  if (/defensive rebound/.test(t)) return p.teamId;
+  if (/offensive rebound/.test(t)) return p.teamId;
+  if (/turnover|bad pass|lost ball|traveling|offensive foul|out of bounds|shot clock|3 second|steals?\b/.test(t)) return other;
+  if (/foul/.test(t)) return other;
+  return p.teamId;
+}
+
+export type CrewPhase = { phase: "huddle" } | { phase: "hold" } | { phase: "play"; frame: ChoreoFrame };
+/** What the floor shows: huddles on a break (always wins), the real play held for a few beats, then the choreography. */
+export function crewPhase(i: { brk: BreakKind | null; tick: number; hold: number; seed: string; flip: boolean; maxY?: number }): CrewPhase {
+  if (i.brk) return { phase: "huddle" };
+  if (i.tick < i.hold) return { phase: "hold" };
+  return { phase: "play", frame: choreoFrame(i.seed, i.tick - i.hold, i.flip, i.maxY) };
+}
+

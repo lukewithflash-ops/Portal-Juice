@@ -1012,7 +1012,7 @@ function Court({
       <line x1="25" y1="4.1" x2="25" y2="4.5" stroke="#e8f6ff" strokeWidth="0.25" />
       <path d="M24.3 5.6 L24.6 7 L25 6.1 L25.4 7 L25.7 5.6" stroke="rgba(255,255,255,0.85)" strokeWidth="0.12" fill="none" />
       <circle cx="25" cy="5.25" r="0.75" fill="none" stroke="#ff7a1a" strokeWidth="0.32" className="court-rim" style={{ filter: "drop-shadow(0 0 0.7px #ff7a1a)" }} />
-      <CourtCrew snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} scale={tall ? 1.12 : 1} />
+      <CourtCrew snap={snap} awayColor={awayColor} homeColor={homeColor} freshIds={freshIds} scale={tall ? 1.12 : 1} maxY={tall ? 45 : 30} />
       {children}
       </CamStage>
     </svg>

@@ -1711,3 +1711,15 @@ vercel-live-feedback, #vercel-live-feedback, [data-vercel-toolbar] { display: no
 @keyframes ca-toast { 0% { opacity: 0; transform: scale(1.6); } 12% { opacity: 1; transform: scale(1); } 82% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) { .ca-drift, .ca-glow, .ca-swing, .ca-heat, .ca-spot, .ca-picktag, .ca-arrow { animation: none !important; } .ca-arrow { stroke-dashoffset: 0; } .ca-fx * { animation-duration: .01s !important; } }
 
+
+/* Live-court choreography (courtAlive choreoFrame): smooth beat-to-beat runs, dribble pulse, pass zip, screen cue */
+.ca-play .js-wrap { transition: transform 1000ms cubic-bezier(.45,.05,.35,1); }
+.ca-dribble { animation: ca-dribble 440ms ease-in infinite alternate; }
+@keyframes ca-dribble { from { transform: translateY(0); } to { transform: translateY(0.95px); } }
+.ca-zip { stroke-dasharray: 0.6 0.5; opacity: 0; animation: ca-zip 520ms ease-out forwards; filter: drop-shadow(0 0 0.5px #f97316); }
+@keyframes ca-zip { 0% { opacity: .95; } 100% { opacity: 0; } }
+.ca-screen { opacity: 0; animation: ca-screen 1100ms ease-out forwards; filter: drop-shadow(0 0 0.6px #38e8ff); }
+@keyframes ca-screen { 0% { opacity: 0; } 15%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.ca-cue { animation: ca-show 260ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { .ca-play .js-wrap { transition: none; } .ca-dribble, .ca-zip, .ca-screen, .ca-cue { animation: none; } .ca-zip { opacity: 0; } .ca-screen { opacity: 1; } }
+
